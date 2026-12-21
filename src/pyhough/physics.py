@@ -164,6 +164,7 @@ def calc_time_to_coalescence(Mc, fgw):
 def shift_x0_by_time(x0, kn, delta_t, n):
     """
     Shift x0 by a time offset delta_t.
+
     Parameters
     ----------
     x0 : float or array-like
