@@ -1,0 +1,174 @@
+name: Publish to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+      dry_run:
+        description: Test and build only (uncheck to publish)
+        type: boolean
+        default: true
+
+# Never allow overlapping releases or publish from a non-main branch.
+concurrency:
+  group: pypi-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    needs: tests
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Calculate next version and check PyPI
+        id: bump
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import tomllib
+          import urllib.request
+          from pathlib import Path
+
+          path = Path("pyproject.toml")
+          text = path.read_text()
+          project = tomllib.loads(text)["project"]
+          if project["name"] != "pyhough":
+              raise SystemExit("Unexpected project name")
+          current = project["version"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+", current):
+              raise SystemExit(f"Expected a three-part version, got {current}")
+          major, minor, patch = map(int, current.split("."))
+          bump = os.environ["BUMP"]
+          if bump == "patch":
+              patch += 1
+          elif bump == "minor":
+              minor, patch = minor + 1, 0
+          elif bump == "major":
+              major, minor, patch = major + 1, 0, 0
+          else:
+              raise SystemExit(f"Unknown bump: {bump}")
+          version = f"{major}.{minor}.{patch}"
+
+          # Reject a collision or a version older than an existing stable release.
+          with urllib.request.urlopen("https://pypi.org/pypi/pyhough/json", timeout=30) as response:
+              releases = json.load(response)["releases"]
+          stable = [tuple(map(int, v.split("."))) for v in releases
+                    if re.fullmatch(r"\d+\.\d+\.\d+", v)]
+          if version in releases or (stable and (major, minor, patch) <= max(stable)):
+              raise SystemExit(f"Version {version} is not newer than existing PyPI releases. Sync pyproject.toml first.")
+
+          updated, count = re.subn(
+              r'(?m)^version\s*=\s*"' + re.escape(current) + r'"\s*$',
+              f'version = "{version}"', text,
+          )
+          if count != 1 or tomllib.loads(updated)["project"]["version"] != version:
+              raise SystemExit("Could not update exactly one project version")
+          path.write_text(updated)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={version}", file=output)
+          print(f"Release version: {current} -> {version}")
+          PY
+      - name: Build source distribution and wheel
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Save tested release metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-metadata
+          path: pyproject.toml
+          if-no-files-found: error
+      - name: Save distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+
+  record-version:
+    needs: build
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-metadata
+          path: release-metadata
+      - name: Commit version and create tag atomically
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          git fetch --no-tags origin refs/heads/main
+          if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+            echo "main changed during the release. Start a fresh run."
+            exit 1
+          fi
+          cp release-metadata/pyproject.toml pyproject.toml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pyproject.toml
+          git commit -m "Bump version to $VERSION"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"
+
+  publish:
+    needs: [build, record-version]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pyhough/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+      - name: Publish using PyPI Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: [build, publish]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release create "v$VERSION" --verify-tag --title "v$VERSION" --generate-notes
