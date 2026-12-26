@@ -1,3 +1,8 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -95,3 +100,21 @@ def test_legacy_gfh_counts_final_timestamp():
     )
     m, _ = gfh.hfdf_hough_transients(p, job)
     assert m.max() == len(t)
+
+
+def test_gfh_is_import_safe_in_a_fresh_interpreter():
+    # The full suite loads physics through other test modules, so verify
+    # the public package and GFH conversion in an isolated Python process.
+    env = os.environ.copy()
+    source_root = str(Path(gfh.__file__).resolve().parents[1])
+    env["PYTHONPATH"] = source_root + os.pathsep + env.get("PYTHONPATH", "")
+    env["MPLBACKEND"] = "Agg"
+    code = """
+import pyhough
+import numpy as np
+assert np.isclose(pyhough.physics.get_f0_from_x0(100.0**(-2), 3), 100.0)
+from pyhough import gfh
+assert np.isclose(gfh.get_f0_from_x0(np.log(105.0), 1), 105.0)
+assert np.isclose(gfh.get_f0_from_x0(100.0**(-8/3), 11/3), 100.0)
+"""
+    subprocess.run([sys.executable, "-c", code], env=env, check=True)

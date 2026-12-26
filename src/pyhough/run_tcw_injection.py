@@ -503,11 +503,12 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
     if plot:
         if gfh_nonuni:
             gfh.plot_hm(CR,info,physical=True,lab='CR')
+            gfh.plot_hm_mc_tc(CR, info["gridx"], info["gridk"], dx=info["dx"],n=info["n"],lab="CR")
         else:
             gfh.plot_hm(hmap,info,physical=True)
 
 
-
+    
     nk,nx = hmap.shape
     kcand = int(np.floor(nk * nx * fap)) ### number of candidates to select in the hough map
     if gfh_nonuni:
@@ -521,6 +522,12 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
     ### Since the hough map is created at reference time epoch, (1/2 through Tobs), need to shift source parameters to that time
 
     offset = t00_ref_time - allt0s[0] 
+    rec = gfh.get_tc_recovery(hmap, info, mc, f0, offset) ##
+
+    for key, val in rec.items():
+        print(f"{key}: {val:.6g}")
+    
+    
     xnew = physics.shift_x0_by_time(x0,kn,offset,n)
 
     ### Determine if the source was found

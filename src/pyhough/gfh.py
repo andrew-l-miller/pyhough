@@ -1,5 +1,5 @@
 import numpy as np
-import pyhough
+from . import physics
 import matplotlib.pyplot as plt
 from typing import Tuple
 
@@ -261,7 +261,7 @@ def cbc_shorten_gridk(gridk, mink, maxk, frac_around=0.15):
     return reduced_gridk
 
 def get_f0_from_x0(x0, n):
-    return pyhough.physics.get_f0_from_x0(x0, n)
+    return physics.get_f0_from_x0(x0, n)
 
 import numpy as np
 import numba as nb
@@ -461,8 +461,8 @@ def discretize_and_accumulate(xx, tt_norm, slope, bin_edges, num_bins, weights):
 
 def plot_hm(hmap,info,physical=True,lab='number count'):
     if physical:
-        mcsss = pyhough.physics.calc_mc_with_k(info['gridk'])
-        fffss = pyhough.gfh.get_f0_from_x0(info['gridx'],info['n'])
+        mcsss = physics.calc_mc_with_k(info['gridk'])
+        fffss = get_f0_from_x0(info['gridx'],info['n'])
     else:
         mcsss = info['gridk']
         fffss = info['gridx']
@@ -841,3 +841,88 @@ def FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
 
     ST = np.sqrt(VAR)
     return MU, ST
+
+def plot_hm_mc_tc(hmap, gridx, gridk, dx=None, n=11/3,lab="Number count"):
+    """Plot a BinaryGFH map in chirp mass vs. time to coalescence."""
+
+    if not np.isclose(n, 11/3):
+        raise ValueError("This transformation requires n=11/3.")
+    from pyhough import physics
+
+    x = np.asarray(gridx).ravel()
+    k = np.asarray(gridk).ravel()
+
+    if np.any(k <= 0):
+        raise ValueError("Chirp k values must be positive.")
+
+    def edges(a):
+        return np.r_[a[0] - (a[1]-a[0])/2,
+                     (a[1:] + a[:-1])/2,
+                     a[-1] + (a[-1]-a[-2])/2]
+
+    xe = edges(x) if dx is None else np.r_[x, x[-1] + np.ravel(dx)[-1]]
+    ke = edges(k)
+
+    if ke[0] <= 0:
+        ke[0] = k[0]**2 / ke[1]
+
+    X, K = np.meshgrid(xe, ke)
+
+    mc = np.asarray(physics.calc_mc_with_k(K), dtype=float)
+    f0 = physics.get_f0_from_x0(X, n)
+    tau = np.asarray(physics.calc_time_to_coalescence(mc, f0), dtype=float)
+
+    fig, ax = plt.subplots()
+    c = ax.pcolormesh(tau, mc, hmap, shading="flat", cmap="inferno")
+
+    ax.set_xlabel(r"Time to coalescence $\tau_c$ [s]")
+    ax.set_ylabel(r"Chirp mass $\mathcal{M}$ [$M_\odot$]")
+    ax.set_yscale("log")
+
+    fig.colorbar(c, ax=ax, label=lab)
+    fig.tight_layout()
+
+    return fig, ax
+
+def get_tc_recovery(hmap, info, mc_inj, f0_inj, offset):
+    """Evaluate BinaryGFH injection recovery in coalescence-time bins."""
+
+    from pyhough import physics
+
+    n = info["n"]
+    i, j = np.unravel_index(np.nanargmax(hmap), hmap.shape)
+
+    k_rec = np.ravel(info["gridk"])[i]
+    x_rec = info["gridx"][j]
+    dx = np.broadcast_to(info["dx"], np.shape(info["gridx"]))[j]
+
+    # Nonuniform GFH stores lower bin edges, not centres
+    if info["which_hough"] == "gfh_nonuni":
+        x_rec += dx/2
+
+    # Recovered parameters
+    mc_rec = physics.calc_mc_with_k(k_rec)
+    f_rec = physics.get_f0_from_x0(x_rec, n)
+    tau_rec = physics.calc_time_to_coalescence(mc_rec, f_rec)
+
+    # Theoretical injection time to coalescence at the Hough epoch
+    tau_expected = physics.calc_time_to_coalescence(mc_inj, f0_inj) - offset
+
+    # Local time-bin width
+    f_edges = physics.get_f0_from_x0(
+        np.array([x_rec - dx/2, x_rec + dx/2]), n
+    )
+    dtau = abs(np.diff(
+        physics.calc_time_to_coalescence(mc_rec, f_edges)
+    )[0])
+
+    return {
+        "mc_rec": mc_rec,
+        "f_rec": f_rec,
+        "tau_rec": tau_rec,
+        "tau_expected": tau_expected,
+        "dtau": dtau,
+        "tau_error_s": tau_rec - tau_expected,
+        "tau_error_bins": (tau_rec - tau_expected)/dtau,
+        "max_count": hmap[i, j],
+    }
