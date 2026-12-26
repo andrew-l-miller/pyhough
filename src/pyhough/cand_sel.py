@@ -21,7 +21,7 @@ def robstat(x,p=0.01):
     -------
     m : np.ndarray
         [median, sigma_rob, pct(p1), pct(1-p1), pct(p2), pct(1-p2), ...]
-        where sigma_rob = median(|x-median|)/0.6745 (normal-equivalent 1-sigma).
+        where sigma_rob = ``median(|x-median|)/0.6745`` (normal-equivalent 1-sigma).
     """
     x = np.asarray(x, dtype=float).ravel()
     p_arr = np.atleast_1d(p).astype(float)
@@ -44,16 +44,16 @@ def select_cands_transients_nonuni(
     """
     Python translation of hfdf_transients_peak_selection_like_FH_for_nonuni,
     adapted to:
+
       - hfdf is a plain matrix (no gd2), shape (len(gridk), len(gridx)) OR (len(gridx), len(gridk))
       - dn removed (not needed)
 
     Assumptions / conventions
     -------------------------
     The MATLAB code operates on y = y_gd2(g) where y is (Nx, Nk) and then uses max(y')
-      -> for each x-bin, take max over k.
+    to take the maximum over k for each x-bin.
 
-    Here we enforce:
-      y.shape == (Nx, Nk)  (x along axis 0, k along axis 1)
+    Here we use ``y.shape == (Nx, Nk)`` with x along axis 0 and k along axis 1.
 
     If your hfdf is stored as (Nk, Nx), it will be transposed automatically if it matches grids.
 
@@ -306,7 +306,8 @@ def coin_inj_cand(
     ----------
     cand2 : ndarray
         Candidate matrix (shape: npar x Ncand)
-        Expected:
+        Expected::
+
             cand2[0,:] = x0
             cand2[3,:] = k
             cand2[5,:] = CR (used for tie-breaking)
