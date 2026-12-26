@@ -720,3 +720,98 @@ def vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
     ST = np.sqrt(VAR)
 
     return MU, ST
+
+
+from numba import njit
+
+@njit
+def _compute_mu_var_numba(gridx, gridk, tsec, x_sample,
+                          xedges, p0_sft, pow_val):
+
+    Nx, Nk = len(gridx), len(gridk)
+    Nt, Nf = len(tsec), len(x_sample)
+    Ne = len(xedges)
+
+    MU = np.zeros((Nx, Nk))
+    VAR = np.zeros((Nx, Nk))
+
+    for ik in range(Nk):
+        k = gridk[ik]
+
+        for it in range(Nt):
+            shift = pow_val * k * tsec[it]
+            p = p0_sft[it]
+            q = p * (1.0 - p)
+
+            ix = 0
+
+            # Reverse frequency order: x0 increases monotonically
+            for jf in range(Nf - 1, -1, -1):
+                x0 = x_sample[jf] - shift
+
+                if x0 < xedges[0]:
+                    continue
+                if x0 >= xedges[-1]:
+                    break
+
+                while ix + 1 < Ne and x0 >= xedges[ix + 1]:
+                    ix += 1
+
+                if 0 <= ix < Nx:
+                    MU[ix, ik] += p
+                    VAR[ix, ik] += q
+
+    return MU, VAR
+
+
+def FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
+    gridx, gridk, pow_val, TFFT, basic_info, epoch, p0_sft
+):
+    """
+    Compute MU and ST for GFH with per-SFT p0.
+    pow_val = n - 1 (e.g., 2 for n=3).
+    Returns arrays of shape (Nx, Nk).
+    """
+
+    if isinstance(basic_info, dict):
+        times = np.asarray(basic_info["tim"], dtype=float).reshape(-1)
+        fmin, fmax = basic_info["freq_band"]
+    else:
+        times = np.asarray(basic_info.tim, dtype=float).reshape(-1)
+        fmin, fmax = basic_info.freq_band
+
+    tsec = 86400.0 * (times - epoch)
+    df = 1.0 / TFFT
+
+    gridx = np.asarray(gridx, dtype=float).reshape(-1)
+    gridk = np.asarray(gridk, dtype=float).reshape(-1)
+    p0_sft = np.asarray(p0_sft, dtype=float).reshape(-1)
+
+    Nt = len(tsec)
+
+    if len(p0_sft) == 1:
+        p0_sft = np.full(Nt, p0_sft[0])
+
+    if len(p0_sft) != Nt:
+        raise ValueError("p0_sft must have length Nt (one value per SFT).")
+
+    if len(gridx) < 2:
+        raise ValueError("gridx must have at least 2 elements.")
+
+    Nf = int(np.floor((fmax - fmin) / df + 1.0 + 1e-12))
+    f_sample = fmin + df * np.arange(Nf, dtype=float)
+
+    x_sample = f_sample ** (-pow_val)
+    xedges = np.flip(x_sample)
+
+    # Match original chirp sign convention
+    if pow_val not in (2, 4, 6):
+        gridk = -gridk
+
+    MU, VAR = _compute_mu_var_numba(
+        gridx, gridk, tsec, x_sample,
+        xedges, p0_sft, pow_val
+    )
+
+    ST = np.sqrt(VAR)
+    return MU, ST
