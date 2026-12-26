@@ -460,3 +460,291 @@ def plot_CR_histogram_with_inset(
 
 
 
+
+def select_cands_auto(hfdf, hm_job, kcand, dn=0):
+    n = hm_job["n"]
+    p = n - 1
+    mno = 2 * hm_job["frenh"]
+    x = np.asarray(hm_job["gridx"])
+    k = np.asarray(hm_job["gridk"])
+    Nx, Nk = len(x), len(k)
+
+    y = np.asarray(hfdf)
+    if y.shape == (Nk, Nx) and y.shape != (Nx, Nk):
+        y = y.T
+    elif y.shape != (Nx, Nk):
+        raise ValueError("Hough map shape does not match grids")
+
+    mask = (x >= hm_job["maxf"]**(-p)) & (x <= hm_job["minf"]**(-p))
+    if not mask.any():
+        mask[:] = True
+    y, x = y[mask], x[mask]
+    Nx, Nk = y.shape
+
+    dx = np.asarray(hm_job["dx"])
+    dx = (np.full(Nx, dx.item()) if dx.ndim == 0
+          else dx.ravel()[mask])
+
+    MU, ST = hm_job.get("MU"), hm_job.get("ST")
+    if MU is not None and ST is not None:
+        MU, ST = np.asarray(MU)[mask], np.asarray(ST)[mask]
+
+    dk = np.diff(k)
+    dk = np.r_[dk, dk[-1]]
+
+    # Original: maximize over k, select along x.
+    # Flipped: maximize over x, select along k.
+    flip = kcand > Nx
+    axis = 0 if flip else 1
+    im = np.argmax(y, axis=axis)
+    ym = np.max(y, axis=axis)
+
+    N = len(ym)
+    kcand = min(int(kcand), N)
+    if kcand < 3:
+        raise ValueError("kcand must be >= 3")
+
+    # Preserve each MATLAB implementation's block boundaries.
+    if flip:
+        ix = np.floor(np.linspace(0, N, kcand+1) + 0.5).astype(int)
+    else:
+        ix = np.floor(1 + np.arange(kcand)*N/kcand + 0.5).astype(int)-1
+        ix = np.r_[ix, N]
+
+    robst = robstat(y.ravel())
+    med, std = np.zeros(kcand), np.zeros(kcand)
+
+    for i in range(kcand):
+        r = robstat(ym[ix[max(0,i-1)]:ix[min(kcand,i+2)]])
+        med[i], std[i] = r[:2]
+
+    patch = hm_job.get("patch", [0, 0])
+    candidates = []
+
+    def add_candidate(j, amp):
+        ixx, ik = (im[j], j) if flip else (j, im[j])
+        f0 = x[ixx]**(-1/p)
+
+        candidates.append([
+            x[ixx], patch[0], patch[1], k[ik],
+            amp, amp, n, dk[ik], hm_job["epoch"],
+            hm_job["dur"], hm_job["df"], dn,
+            dx[ixx], f0, k[ik]*f0**n,
+            MU[ixx, ik] if MU is not None else 0,
+            ST[ixx, ik] if ST is not None else 0
+        ])
+
+    for i in range(kcand):
+        if not (med[i] > 0):
+            continue
+
+        lo, hi = ix[i:i+2]
+        yy = ym[lo:hi].copy()
+        if not len(yy):
+            continue
+
+        ima = np.argmax(yy)
+        ma = yy[ima]
+
+        if not (ma > med[i] and ma > robst[0]/2):
+            continue
+
+        add_candidate(lo + ima, ma)
+
+        if flip:
+            i1 = max(0, int(np.floor(ima-mno)))
+            i2 = min(len(yy), int(np.ceil(ima+mno))+1)
+        else:
+            i1 = max(0, ima-int(mno))
+            i2 = min(len(yy), ima+int(mno)+1)
+
+        yy[i1:i2] = 0
+        ima1 = np.argmax(yy)
+        ma1 = yy[ima1]
+
+        if abs(ima1-ima) > 2*mno and ma1 > med[i]:
+            add_candidate(lo + ima1, ma1)
+
+    cand = (np.asarray(candidates, float).T if candidates
+            else np.zeros((17, 0)))
+
+    if n == 11/3:
+        cand[3] *= -1
+
+    job_info = dict(
+        ncand=cand.shape[1], robst=robst,
+        robmed=med, robstd=std, ix=ix,
+        dx=dx, num_kbins=Nk, n=n, df=hm_job["df"],
+        fap=cand.shape[1]/y.size,
+        proc={"F_hfdf_peak": {"duration": 0}}
+    )
+
+    return cand, job_info
+
+
+def select_cands_2d(hfdf, hm_job, kcand, dn=0,
+                    candidates_per_patch=4, min_sep=2):
+
+    n = hm_job["n"]
+    p = n - 1
+    x, k = map(np.asarray, (hm_job["gridx"], hm_job["gridk"]))
+    Nx, Nk = len(x), len(k)
+
+    y = np.asarray(hfdf, float)
+    if y.shape == (Nk, Nx) and y.shape != (Nx, Nk):
+        y = y.T
+    if y.shape != (Nx, Nk):
+        raise ValueError("Hough map shape mismatch")
+
+    mask = (x >= hm_job["maxf"]**(-p)) & (x <= hm_job["minf"]**(-p))
+    if not mask.any():
+        mask[:] = True
+
+    dx = np.broadcast_to(np.asarray(hm_job["dx"]).ravel(), (Nx,))[mask]
+    dk = np.r_[np.diff(k), k[-1] - k[-2]]
+
+    MU, ST = hm_job.get("MU"), hm_job.get("ST")
+    MU = np.asarray(MU)[mask] if MU is not None else np.zeros_like(y[mask])
+    ST = np.asarray(ST)[mask] if ST is not None else np.zeros_like(y[mask])
+
+    y, x = y[mask], x[mask]
+    Nx, Nk = y.shape
+    kcand = min(int(kcand), y.size)
+    if kcand < 1:
+        raise ValueError("kcand must be positive")
+
+    # Adaptive patch dimensions
+    L = max(1, round(np.sqrt(candidates_per_patch * y.size / kcand)))
+    bx, bk = min(L, Nx), min(L, Nk)
+
+    patch = hm_job.get("patch", [0, 0])
+    candidates, count = [], 0
+
+    for i in range(0, Nx, bx):
+        for j in range(0, Nk, bk):
+
+            z = y[i:i+bx, j:j+bk].copy()
+            quota = ((count + z.size) * kcand // y.size
+                     - count * kcand // y.size)
+            count += z.size
+            z[~np.isfinite(z)] = -np.inf
+
+            for _ in range(quota):
+                a, b = np.unravel_index(np.argmax(z), z.shape)
+                amp = z[a, b]
+                if not np.isfinite(amp):
+                    break
+
+                ix, ik = i+a, j+b
+                f0 = x[ix]**(-1/p)
+
+                candidates.append([
+                    x[ix], *patch[:2], k[ik], amp, amp, n,
+                    dk[ik], hm_job["epoch"], hm_job["dur"],
+                    hm_job["df"], dn, dx[ix], f0, k[ik]*f0**n,
+                    MU[ix, ik], ST[ix, ik]
+                ])
+
+                z[max(0, a-min_sep):a+min_sep+1,
+                  max(0, b-min_sep):b+min_sep+1] = -np.inf
+
+    cand = np.asarray(candidates, float).T if candidates else np.zeros((17, 0))
+
+    if n == 11/3:
+        cand[3] *= -1
+
+    job_info = dict(
+        ncand=cand.shape[1], requested=kcand,
+        patch_size=(bx, bk), min_sep=min_sep,
+        candidates_per_patch=candidates_per_patch,
+        dx=dx, num_kbins=Nk, n=n, df=hm_job["df"],
+        fap=cand.shape[1]/y.size,
+        proc={"F_hfdf_peak": {"duration": 0}}
+    )
+
+    return cand, job_info
+
+
+def select_cands_global(hfdf, hm_job, kcand, dn=0, min_sep=0):
+
+    n = hm_job["n"]
+    p = n - 1
+    x, k = map(np.asarray, (hm_job["gridx"], hm_job["gridk"]))
+    Nx, Nk = len(x), len(k)
+
+    y = np.asarray(hfdf, float)
+    if y.shape == (Nk, Nx) and y.shape != (Nx, Nk):
+        y = y.T
+    if y.shape != (Nx, Nk):
+        raise ValueError("Hough map shape mismatch")
+
+    mask = (x >= hm_job["maxf"]**(-p)) & (x <= hm_job["minf"]**(-p))
+    if not mask.any():
+        mask[:] = True
+
+    dx = np.broadcast_to(
+        np.asarray(hm_job["dx"]).ravel(), (Nx,)
+    )[mask]
+    dk = np.r_[np.diff(k), k[-1] - k[-2]]
+
+    MU, ST = hm_job.get("MU"), hm_job.get("ST")
+    MU = np.asarray(MU)[mask] if MU is not None else np.zeros_like(y[mask])
+    ST = np.asarray(ST)[mask] if ST is not None else np.zeros_like(y[mask])
+
+    y, x = y[mask], x[mask]
+    Nx, Nk = y.shape
+    kcand = min(int(kcand), np.count_nonzero(np.isfinite(y)))
+
+    # Rank all finite pixels by decreasing CR.
+    valid = np.flatnonzero(np.isfinite(y.ravel()))
+    order = valid[np.argsort(-y.ravel()[valid], kind="stable")]
+
+    suppressed = np.zeros(y.shape, dtype=bool)
+    patch = hm_job.get("patch", [0, 0])
+    candidates = []
+
+    for idx in order:
+
+        if len(candidates) >= kcand:
+            break
+
+        ix, ik = divmod(int(idx), Nk)
+
+        if suppressed[ix, ik]:
+            continue
+
+        amp = y[ix, ik]
+        f0 = x[ix]**(-1/p)
+
+        candidates.append([
+            x[ix], *patch[:2], k[ik], amp, amp, n,
+            dk[ik], hm_job["epoch"], hm_job["dur"],
+            hm_job["df"], dn, dx[ix], f0, k[ik]*f0**n,
+            MU[ix, ik], ST[ix, ik]
+        ])
+
+        # Global spatial suppression.
+        suppressed[
+            max(0, ix-min_sep):ix+min_sep+1,
+            max(0, ik-min_sep):ik+min_sep+1
+        ] = True
+
+    cand = (np.asarray(candidates, float).T
+            if candidates else np.zeros((17, 0)))
+
+    if n == 11/3:
+        cand[3] *= -1
+
+    job_info = dict(
+        ncand=cand.shape[1],
+        requested=kcand,
+        min_sep=min_sep,
+        dx=dx,
+        num_kbins=Nk,
+        n=n,
+        df=hm_job["df"],
+        fap=cand.shape[1]/y.size,
+        proc={"F_hfdf_peak": {"duration": 0}}
+    )
+
+    return cand, job_info
