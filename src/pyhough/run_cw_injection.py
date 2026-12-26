@@ -3,7 +3,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import glob
-import sys
 from pyhough import pm,hm
 
 from create_sfdbs.read_sfdb import sfdb_read_an_FFT
@@ -18,7 +17,7 @@ import argparse
 from pathlib import Path
 import json
 
-def parse_args():
+def parse_args(argv=None, trials=None, default_trial="cli"):
     parser = argparse.ArgumentParser()
 
     # ------------------------------------------------------------------
@@ -40,7 +39,7 @@ def parse_args():
 
     parser.add_argument(
         "--sfdb-glob",
-        default="/Users/andrewmiller/Downloads/*.SFDB09",
+        default="/Users/andrewmiller/Desktop/sfdbs/O4/H/*.SFDB09",
         help="Glob pattern specifying the SFDB files to read.",
     )
 
@@ -64,14 +63,14 @@ def parse_args():
 
     parser.add_argument(
         "--doppler-correct",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
         default=False,
         help="Apply Doppler correction to the peakmap using alpha/delta.",
     )
 
     parser.add_argument(
         "--run-hough",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
         default=False,
         help="Run the spin-down Hough transform instead of projecting peaks.",
     )
@@ -201,14 +200,22 @@ def parse_args():
         help="Random-number seed used for source orientation and sky draws.",
     )
 
-    return parser.parse_args()
+    if trials is not None:
+        parser.add_argument(
+            "--trial", choices=tuple(trials), default=default_trial,
+            help="Select a saved trial; explicit command-line options override its defaults."
+        )
+        selected, _ = parser.parse_known_args(argv)
+        parser.set_defaults(**trials[selected.trial])
+
+    return parser.parse_args(argv)
 
 
 def run_cw_injection(args,inj_provider = None):
 
-    if inj_provider is not None:
+    custom = inj_provider is not None
+    if custom:
         print("custom injection")
-        custom = True
 
     sciseg_file = args.sciseg_file
     sci_times = load_sciseg_file(sciseg_file)
@@ -243,7 +250,8 @@ def run_cw_injection(args,inj_provider = None):
         inj_kwargs = dict(args.inj_kwargs)
 
         inj_kwargs.setdefault("f0", f0_inj)
-        inj_kwargs.setdefault("fdot", fdot_inj)
+        if args.inj_provider != "sinusoid":
+            inj_kwargs.setdefault("fdot", fdot_inj)
         inj_kwargs.setdefault("h0", args.h0)
 
         if args.inj_provider == "cw":
@@ -431,7 +439,7 @@ def run_cw_injection(args,inj_provider = None):
         t00_ref_time = allt0s[0] + Tobs * ref_perc_time
 
         hmap = hm.hfdf_hough(pm_times,freqs_new,tfft,sdgrid,t00_ref_time)
-        fs_for_hmap_from_pm = np.arange(np.min(freqs_new),np.max(freqs_new),df)
+        fs_for_hmap_from_pm = np.min(freqs_new) + df * np.arange(hmap.shape[1])
 
         if inj_provider is not None and custom is False:
             fnew = f0_inj + fdot_inj * Tobs * ref_perc_time
@@ -451,135 +459,63 @@ def run_cw_injection(args,inj_provider = None):
 
 
 # =============================================================================
-# Example test configurations
-# =============================================================================
-# These sys.argv blocks are intended for interactive testing/debugging.
-# Uncomment exactly one block at a time.
-#
-# Notes:
-#   --doppler-correct applies sky-position Doppler correction using alpha/delta.
-#   --run-hough runs the spin-down Hough transform.
-#   If --run-hough is omitted, the code uses project_peaks().
-#   If --inj-provider is omitted, no injection is added.
+# Example configurations: select ONE trial, without commenting anything out.
 # =============================================================================
 
+def main(argv=None):
+    # Change this line to switch the default trial when running from an IDE.
+    default_trial = "custom_sinusoid"
 
-# -----------------------------------------------------------------------------
-# 1. Custom injection provider
-# -----------------------------------------------------------------------------
-# Use this when you want to define the injection provider manually without adding
-# a new option to parse_args(). The command-line f0/fdot/alpha/delta values are
-# still used as metadata for plotting, Doppler correction, and Hough markers.
-# You will still have to put your custom injection provider in the provider_injections.py
-# file.
+    trials = {
+        # Original CLI defaults, with no example-specific settings.
+        "cli": {},
 
-sys.argv = [
-    "run_cw_injection.py",
-    "--minf", "859.5",
-    "--band", "1.0",
-    "--f0", "860",
-    "--fdot", "1e-7",
-    "--alpha", "30.0",
-    "--delta", "-20.0",
-    # "--doppler-correct",
-    "--run-hough",
-]
+        # 1. Custom sinusoid with frequency drift; spin-down Hough search.
+        "custom_sinusoid": dict(
+            minf=859.5, band=1.0, f0=860, fdot=1e-7, h0=1e-23,
+            alpha=30.0, delta=-20.0, run_hough=True,
+        ),
 
-args = parse_args()
+        # 2. Built-in sinusoid with frequency drift.
+        "sinusoid_drift": dict(
+            minf=859.5, band=1.0, inj_provider="sinusoid_drift",
+            f0=860, fdot=1e-7, h0=1e-23,
+        ),
 
-my_provider = provider_sinusoid_drift(
-    f0=860,
-    fdot=1e-7,
-    h0=1e-23,
-)
+        # 3. Built-in CW with Doppler correction and Hough search.
+        "cw": dict(
+            minf=859.5, band=1.0, inj_provider="cw",
+            f0=860, fdot=1e-7, h0=1e-23, alpha=30.0, delta=-20.0,
+            doppler_correct=True, run_hough=True,
+        ),
 
-run_cw_injection(args, inj_provider=my_provider)
+        # 4. Boson-cloud search: Doppler correction and peak projection.
+        "boson_cloud": dict(
+            minf=859.5, band=1.0, alpha=30.0, delta=-20.0,
+            doppler_correct=True,
+        ),
 
+        # 5. CW search: Doppler correction and Hough, without injection.
+        "cw_search": dict(
+            minf=859.5, band=1.0, alpha=30.0, delta=-20.0,
+            doppler_correct=True, run_hough=True,
+        ),
 
-# -----------------------------------------------------------------------------
-# 2. Built-in sinusoid-drift injection
-# -----------------------------------------------------------------------------
-# Injects a drifting sinusoid using the built-in provider_sinusoid_drift.
-# No Doppler correction is applied unless --doppler-correct is included.
+        # 6. ULDM search: peak projection, without injection or Doppler correction.
+        "uldm": dict(minf=859.5, band=1.0),
+    }
 
-# sys.argv = [
-#     "run_cw_injection.py",
-#     "--minf", "859.5",
-#     "--band", "1.0",
-#     "--inj-provider", "sinusoid_drift",
-#     "--inj-kwargs", '{"f0": 860, "fdot": 1e-7, "h0": 1e-23}',
-# ]
+    args = parse_args(argv, trials=trials, default_trial=default_trial)
+    inj_provider = None
 
+    # Modify this call to experiment with custom providers.
+    # An explicit --inj-provider instead uses the built-in provider.
+    if args.trial == "custom_sinusoid" and args.inj_provider is None:
+        inj_provider = provider_sinusoid_drift(
+            f0=args.f0, fdot=args.fdot, h0=args.h0,
+        )
 
-# -----------------------------------------------------------------------------
-# 3. Built-in CW injection with Doppler correction and Hough search
-# -----------------------------------------------------------------------------
-# Use this for neutron-star-like CW injections.
-# For a boson-cloud-like monochromatic signal, set "fdot": 0 and omit --run-hough
-# if you want project_peaks() instead of the Hough transform.
-
-# sys.argv = [
-#     "run_cw_injection.py",
-#     "--minf", "859.5",
-#     "--band", "1.0",
-#     "--inj-provider", "cw",
-#     "--inj-kwargs", '{"f0": 860, "fdot": 1e-7, "h0": 1e-23, "alpha": 30, "delta": -20}',
-#     "--doppler-correct",
-#     "--run-hough",
-# ]
-
-
-# =============================================================================
-# No-injection searches
-# =============================================================================
-
-
-# -----------------------------------------------------------------------------
-# 4. Boson-cloud-style search
-# -----------------------------------------------------------------------------
-# No injection. Applies Doppler correction at the requested sky position and then
-# projects the corrected peakmap using project_peaks().
-
-# sys.argv = [
-#     "run_cw_injection.py",
-#     "--minf", "859.5",
-#     "--band", "1.0",
-#     "--alpha", "30.0",
-#     "--delta", "-20.0",
-#     "--doppler-correct",
-# ]
-
-
-# -----------------------------------------------------------------------------
-# 5. CW Hough search
-# -----------------------------------------------------------------------------
-# No injection. Applies Doppler correction and runs the spin-down Hough transform.
-
-# sys.argv = [
-#     "run_cw_injection.py",
-#     "--minf", "859.5",
-#     "--band", "1.0",
-#     "--alpha", "30.0",
-#     "--delta", "-20.0",
-#     "--doppler-correct",
-#     "--run-hough",
-# ]
-
-
-# -----------------------------------------------------------------------------
-# 6. ULDM/instrument-coupled sinusoid search
-# -----------------------------------------------------------------------------
-# No injection. No Doppler correction. Uses project_peaks() directly.
-
-# sys.argv = [
-#     "run_cw_injection.py",
-#     "--minf", "859.5",
-#     "--band", "1.0",
-# ]
-
-def main():
-    args = parse_args()
-    run_cw_injection(args)
+    return run_cw_injection(args, inj_provider=inj_provider)
 
 
 if __name__ == "__main__":

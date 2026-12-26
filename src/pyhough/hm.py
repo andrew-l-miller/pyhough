@@ -45,13 +45,13 @@ def hfdf_hough(times,peak_freqs,Tsft,sdgrid,t0):
     finf = np.max(peak_freqs)
     df = 1/Tsft
     Nsds = len(sdgrid)
-    Nf0s = int(np.ceil((finf-inif)/df))
+    Nf0s = int(np.rint((finf-inif)/df)) + 1
 
     binh_df0 = np.zeros((Nsds,Nf0s))
     # t0 = np.percentile(times,ref_perc_time)
 
     ii0 = 0
-    ii = np.squeeze(np.argwhere(np.diff(times)))
+    ii = np.r_[np.flatnonzero(np.diff(times)), len(times)-1]
     times = times - t0
     Ntts = len(ii)
     for t in range(Ntts):

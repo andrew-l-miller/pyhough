@@ -568,8 +568,7 @@ def select_cands_auto(hfdf, hm_job, kcand, dn=0):
     cand = (np.asarray(candidates, float).T if candidates
             else np.zeros((17, 0)))
 
-    if n == 11/3:
-        cand[3] *= -1
+    # gridk already retains the physical (positive inspiral-k) convention.
 
     job_info = dict(
         ncand=cand.shape[1], robst=robst,
@@ -650,8 +649,7 @@ def select_cands_2d(hfdf, hm_job, kcand, dn=0,
 
     cand = np.asarray(candidates, float).T if candidates else np.zeros((17, 0))
 
-    if n == 11/3:
-        cand[3] *= -1
+    # gridk already retains the physical (positive inspiral-k) convention.
 
     job_info = dict(
         ncand=cand.shape[1], requested=kcand,
@@ -732,8 +730,7 @@ def select_cands_global(hfdf, hm_job, kcand, dn=0, min_sep=0):
     cand = (np.asarray(candidates, float).T
             if candidates else np.zeros((17, 0)))
 
-    if n == 11/3:
-        cand[3] *= -1
+    # gridk already retains the physical (positive inspiral-k) convention.
 
     job_info = dict(
         ncand=cand.shape[1],

@@ -163,7 +163,10 @@ def calc_time_to_coalescence(Mc, fgw):
 
 def shift_x0_by_time(x0, kn, delta_t, n):
     """
-    Shift x0 by a time offset delta_t.
+    Shift x0 by a time offset delta_t using the GFH k-magnitude convention.
+
+    n=1 uses logarithmic exponential spin-down; n=3,5,7 use power-law
+    spin-down. Other indices retain the existing inspiral convention.
 
     Parameters
     ----------
@@ -181,9 +184,16 @@ def shift_x0_by_time(x0, kn, delta_t, n):
     x : same type/shape as x0
         Shifted x0
     """
-    ##  to decrease frequency (shift from ref time = 0.5 to 0), make delta_t negative so x > x0 meaning f < f0;
-    ## to increse frequency (shift from ref time = 0 to 0.5), delta_t must be positive so x < x0 --> f > f0  
-    return x0 - (n - 1) * np.abs(kn) * delta_t
+    # Keep the GFH convention for positive k magnitudes. For n=1,
+    # x=log(f) and exponential spin-down gives dx/dt=-k.
+    k = np.abs(kn)
+    if n == 1:
+        return x0 - k * delta_t
+    if n in (3, 5, 7):
+        return x0 + (n - 1) * k * delta_t
+    # Preserve the existing inspiral convention for other indices.
+    return x0 - (n - 1) * k * delta_t
+
 
 def get_f0_from_x0(x0, n):
     """
@@ -201,6 +211,8 @@ def get_f0_from_x0(x0, n):
     f0 : same shape as x0
         Recovered frequency
     """
+    if n == 1:
+        return np.exp(x0)
     return np.power(x0, -1.0 / (n - 1.0))
 
 def get_x0_from_f0(f0, n):
@@ -219,4 +231,6 @@ def get_x0_from_f0(f0, n):
     x0 : same shape as f0
         x0 parameter(s)
     """
+    if n == 1:
+        return np.log(f0)
     return 1.0 / np.power(f0, n - 1.0)

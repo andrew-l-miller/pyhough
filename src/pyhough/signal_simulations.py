@@ -86,6 +86,8 @@ def cbc_calc_pn_freq(m1, m2, tau, order=3.5):
     m1 = np.asarray(m1, dtype=float)
     m2 = np.asarray(m2, dtype=float)
     tau = np.asarray(tau, dtype=float)
+    if np.any(~np.isfinite(tau)) or np.any(tau <= 0):
+        raise ValueError("tau (seconds to merger) must be finite and strictly positive")
 
     m = m1 + m2
     nu = (m1 * m2) / (m ** 2)  # symmetric mass ratio
@@ -116,25 +118,25 @@ def cbc_calc_pn_freq(m1, m2, tau, order=3.5):
         return abs(x - y) <= tol
 
     if _is(order, 1.0):
-        PN_1 = (743/4042 + (11/48) * nu) * theta_m1_4
+        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
 
     elif _is(order, 1.5):
-        PN_1 = (743/4042 + (11/48) * nu) * theta_m1_4
+        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
         PN_1_5 = -(1/5) * np.pi * theta_m3_8
 
     elif _is(order, 2.0):
-        PN_1 = (743/4042 + (11/48) * nu) * theta_m1_4
+        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
         PN_1_5 = -(1/5) * np.pi * theta_m3_8
         PN_2 = (19583/254016 + (24401/193536) * nu + (31/288) * nu**2) * theta_m1_2
 
     elif _is(order, 2.5):
-        PN_1 = (743/4042 + (11/48) * nu) * theta_m1_4
+        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
         PN_1_5 = -(1/5) * np.pi * theta_m3_8
         PN_2 = (19583/254016 + (24401/193536) * nu + (31/288) * nu**2) * theta_m1_2
         PN_2_5 = (-(11891/53760) + (109/1920) * nu) * np.pi * theta_m5_8
 
     elif _is(order, 3.0):
-        PN_1 = (743/4042 + (11/48) * nu) * theta_m1_4
+        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
         PN_1_5 = -(1/5) * np.pi * theta_m3_8
         PN_2 = (19583/254016 + (24401/193536) * nu + (31/288) * nu**2) * theta_m1_2
         PN_2_5 = (-(11891/53760) + (109/1920) * nu) * np.pi * theta_m5_8
@@ -149,7 +151,7 @@ def cbc_calc_pn_freq(m1, m2, tau, order=3.5):
         ) * theta_m3_4
 
     elif _is(order, 3.5):
-        PN_1 = (743/4042 + (11/48) * nu) * theta_m1_4
+        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
         PN_1_5 = -(1/5) * np.pi * theta_m3_8
         PN_2 = (19583/254016 + (24401/193536) * nu + (31/288) * nu**2) * theta_m1_2
         PN_2_5 = (-(11891/53760) + (109/1920) * nu) * np.pi * theta_m5_8

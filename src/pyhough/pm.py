@@ -100,9 +100,9 @@ def make_peakmap_from_spectrogram(alltimes,freqs,normalized_power,threshold=3):
         powss_new.extend(normalized_power[inds_above_thr,t])
         
 
-    times_new = np.squeeze(times_new)
-    freqs_new = np.squeeze(freqs_new)
-    powss_new = np.squeeze(powss_new)
+    times_new = np.asarray(times_new).reshape(-1)
+    freqs_new = np.asarray(freqs_new).reshape(-1)
+    powss_new = np.asarray(powss_new).reshape(-1)
     
     return times_new,freqs_new,powss_new,index
 
@@ -151,9 +151,9 @@ def remove_doppler_from_spectrogram_and_local_max_thresh(alltimes,freqs,normaliz
 
 
 
-    times_new = np.squeeze(times_new)
-    freqs_new = np.squeeze(freqs_new)
-    powss_new = np.squeeze(powss_new)
+    times_new = np.asarray(times_new).reshape(-1)
+    freqs_new = np.asarray(freqs_new).reshape(-1)
+    powss_new = np.asarray(powss_new).reshape(-1)
     
     return times_new,freqs_new,powss_new
     
@@ -171,9 +171,9 @@ def flatten_spectrogram(alltimes,freqs,normalized_power):
         powss_flat.extend(normalized_power[:,t])
         
 
-    times_flat = np.squeeze(times_flat)
-    freqs_flat = np.squeeze(freqs_flat)
-    powss_flat = np.squeeze(powss_flat)
+    times_flat = np.asarray(times_flat).reshape(-1)
+    freqs_flat = np.asarray(freqs_flat).reshape(-1)
+    powss_flat = np.asarray(powss_flat).reshape(-1)
     
     return times_flat,freqs_flat,powss_flat
 
@@ -209,9 +209,9 @@ def simulate_spectrogram(Ntimes, Nfreqs, mu=1.0):
     - mu: mean of exponential distribution
 
     Returns:
-    - spectrogram: 2D array of shape (Ntimes, Nfreqs)
+    - spectrogram: 2D array of shape (Nfreqs, Ntimes), as in the peakmap API
     """
-    return np.random.exponential(scale=mu, size=(Ntimes, Nfreqs))
+    return np.random.exponential(scale=mu, size=(Nfreqs, Ntimes))
 
 
 def calc_p0_empirical(weights, index, Nfs):

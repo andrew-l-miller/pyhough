@@ -11,9 +11,8 @@ from pyhough import pm, physics, gfh, provider_injections
 from pyhough import FFTing, time_conversions, inject, cand_sel,obs_runs
 
 import json
-import sys
 
-def parse_args():
+def parse_args(argv=None, trials=None, default_trial="cli"):
     parser = argparse.ArgumentParser(
         description="Run a transient-CW injection and GFH recovery test."
     )
@@ -38,7 +37,7 @@ def parse_args():
     parser.add_argument(
         "--sfdb-dir",
         type=Path,
-        default=Path("~/Downloads"),
+        default=Path("~/Desktop/sfdbs/O4/H/"),
         help="Directory containing the .SFDB09 files to read.",
     )
 
@@ -224,7 +223,15 @@ def parse_args():
         help="Random-number seed used for injected sky position and orientation.",
     )
 
-    return parser.parse_args()
+    if trials is not None:
+        parser.add_argument(
+            "--trial", choices=tuple(trials), default=default_trial,
+            help="Select a saved trial; explicit command-line options override its defaults."
+        )
+        selected, _ = parser.parse_known_args(argv)
+        parser.set_defaults(**trials[selected.trial])
+
+    return parser.parse_args(argv)
 
 
 
@@ -294,7 +301,8 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
             inj_kwargs.setdefault("f0", f0)
             inj_kwargs.setdefault("h0", h0)
             inj_kwargs.setdefault("n", n)
-            # inj_kwargs.setdefault("k", kn)
+            if "k" not in inj_kwargs:
+                inj_kwargs.setdefault("mc", mc)
 
         elif args.inj_provider == "sinusoid_drift":
             inj_kwargs.setdefault("f0", f0)
@@ -401,8 +409,6 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
 
 
                 times,freqs,FFTs, SPSs, tf_map = FFTing.change_FFT_length(sft,sfdb_head,new_tfft,minf,maxf,inj,fft_index,downsamp,band,white_noise,sour_to_het=sour_to_het)
-                if band or downsamp:
-                    freqs = freqs + minf
                 if fft_index == 0:
                     whole_map = tf_map.copy()
                 else:
@@ -423,20 +429,19 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
     ### Create peakmap
     pm_times,pm_freqs,pm_pows,index = pm.make_peakmap_from_spectrogram(allt0s,freqs,whole_map,threshold)
 
-    Nfs = len(np.arange(minf, maxf, 1/new_tfft))
-
-    weights = np.ones(len(pm_freqs)) #### could eventually make adaptive
-
-    ### calculate empirical probability of selecting a peak
-    if gfh_nonuni:
-        p0emp = pm.calc_p0_empirical(weights,index,Nfs)
-
-
-
+    # Only interior frequency bins are eligible for local-maximum selection.
+    sample_freqs = freqs[1:-1]
     if band or downsamp:
         in_band = np.ones(pm_freqs.size, dtype=bool)
     else:
-        in_band = (pm_freqs > minf) & (pm_freqs<maxf)
+        in_band = (pm_freqs > minf) & (pm_freqs < maxf)
+        sample_freqs = sample_freqs[(sample_freqs > minf) & (sample_freqs < maxf)]
+
+    # Count peaks only in the searched band. Gap SFTs have zero peaks and p0=0.
+    if gfh_nonuni:
+        if sample_freqs.size == 0:
+            raise ValueError("No eligible frequency bins in the search band.")
+        p0emp = pm.calc_p0_empirical(in_band.astype(float), index, sample_freqs.size)
 
     if plot:
         pm.python_plot_triplets((pm_times[in_band]-pm_times[0]),pm_freqs[in_band],(pm_pows[in_band]),'.',label='equalized power')
@@ -482,10 +487,16 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
 
         ### Estimate empirically the number of peaks on average to fall into each bin in Hough map, and standard deviation
 
-        MU, ST = gfh.vary_p0_hfdf_compute_mu_sigma_nonuni_grids(hm_job['gridx'], gridk, hm_job['n'], new_tfft, minf,maxf,times_mjd, hm_job['epoch'], p0emp)
+        MU, ST = gfh.vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
+            info['gridx'], gridk, hm_job['n'], new_tfft,
+            {'tim': times_mjd, 'freq_band': (minf, maxf), 'freqs': sample_freqs},
+            hm_job['epoch'], p0emp
+        )
         info['MU'] = MU
         info['ST'] = ST
-        CR = (hmap - MU.T) / ST.T
+        # Zero-variance bins cannot yield a meaningful positive CR.
+        CR = np.divide(hmap - MU.T, ST.T, out=np.zeros_like(hmap),
+                       where=ST.T > 0)
     else:        
         hmap,info = gfh.LongT_GENERALIZED_fasthough(p,hm_job)
 
@@ -527,141 +538,73 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
 
 
 # =============================================================================
-# Example configurations
-# =============================================================================
-# Uncomment ONE block at a time.
+# Example configurations: select ONE trial, without commenting anything out.
 # =============================================================================
 
+def main(argv=None):
+    # Change this line to switch the default trial when running from an IDE.
+    default_trial = "custom_power_law"
 
-# -----------------------------------------------------------------------------
-# 1. Run the search with no injection
-# -----------------------------------------------------------------------------
-# Uses the SFDB data directly and runs the standard GFH analysis.
+    trials = {
+        # Original CLI defaults, with no example-specific settings.
+        "cli": {},
 
-# sys.argv = [
-#     "run_tcw_injection.py",
-#     "--minf", "850",
-#     "--maxf", "860",
-# ]
+        # 1. No software injection (peakmap only without a chirp model).
+        "no_injection": dict(minf=850, maxf=860),
 
+        # 2. Built-in sinusoid with frequency drift.
+        "sinusoid_drift": dict(
+            minf=850, maxf=860, inj_provider="sinusoid_drift",
+            f0=855, fdot=0, h0=1e-22,
+        ),
 
-# -----------------------------------------------------------------------------
-# 2. Inject a built-in sinusoid_drift signal
-# -----------------------------------------------------------------------------
-# Uses a provider registered in PROVIDER_REGISTRY.
-# Useful for quick tests without modifying the code.
+        # 3. Built-in power-law chirp.
+        "power_law": dict(
+            minf=800, maxf=888, inj_provider="power_law",
+            f0=800, h0=2.4865e-23, mc=3e-4, n=11/3,
+        ),
 
-# sys.argv = [
-#     "run_tcw_injection.py",
-#     "--minf", "850",
-#     "--maxf", "860",
-#     "--inj-provider", "sinusoid_drift",
-#     "--inj-kwargs", '{"f0": 855, "fdot": 0, "h0": 1e-22}',
-# ]
+        # 4. Custom sinusoid provider.
+        "custom_sinusoid": dict(
+            minf=850, maxf=860, f0=855, fdot=0, h0=1e-22,
+        ),
 
+        # 5. Custom power-law provider.
+        "custom_power_law": dict(
+            minf=800, maxf=888, f0=800, h0=2.4865e-23, mc=4e-4, n=11/3,
+        ),
 
-# -----------------------------------------------------------------------------
-# 3. Inject a built-in power-law chirp signal
-# -----------------------------------------------------------------------------
-# Uses the default CBC-like transient CW model.
+        # 6. Inject a power law and heterodyne with a separate template.
+        "heterodyne": dict(
+            minf=800, maxf=888, f0=800, h0=2.4865e-23, mc=4e-4, n=11/3,
+        ),
+    }
 
-# sys.argv = [
-#     "run_tcw_injection.py",
-#     "--minf", "800",
-#     "--maxf", "888",
-#     "--inj-provider", "power_law",
-#     "--inj-kwargs", '{"f0": 800, "h0": 2.4865e-23, "mc": 3e-4}',
-# ]
+    args = parse_args(argv, trials=trials, default_trial=default_trial)
+    inj_provider = None
+    sour_to_het = None
 
+    # Direct providers: modify these calls to experiment with custom signals.
+    # An explicit --inj-provider instead uses the registered provider.
+    if args.inj_provider is None:
+        if args.trial == "custom_sinusoid":
+            inj_provider = provider_injections.provider_sinusoid_drift(
+                f0=args.f0, fdot=args.fdot, h0=args.h0,
+            )
+        elif args.trial in ("custom_power_law", "heterodyne"):
+            inj_provider = provider_injections.provider_power_law(
+                f0=args.f0, h0=args.h0, mc=args.mc, n=args.n,
+            )
 
-# -----------------------------------------------------------------------------
-# 4. Inject a custom signal provider
-# -----------------------------------------------------------------------------
-# Use this when testing a new provider without adding it to
-# PROVIDER_REGISTRY or modifying parse_args().
-#
-# The custom provider is passed directly to run_tcw_injection().
+    if args.trial == "heterodyne":
+        # Edit the template independently of the injected source.
+        sour_to_het = provider_injections.provider_power_law(
+            f0=800, h0=0.0, mc=4e-4, n=11/3,
+        )
 
-# sys.argv = [
-#     "run_tcw_injection.py",
-#     "--minf", "850",
-#     "--maxf", "860",
-# ]
-
-# args = parse_args()
-
-# my_provider = provider_injections.provider_sinusoid_drift(
-#     f0=855,
-#     fdot=0,
-#     h0=1e-22,
-# )
-
-# run_tcw_injection(args, inj_provider=my_provider)
-#
-# sys.exit()
-
-
-# -----------------------------------------------------------------------------
-# 5. Inject a power-law signal provider
-# -----------------------------------------------------------------------------
-# Use this when testing a new provider without adding it to
-# PROVIDER_REGISTRY or modifying parse_args().
-#
-# The custom provider is passed directly to run_tcw_injection().
-
-
-# sys.argv = [
-#     "run_tcw_injection.py",
-#     "--minf", "800",
-#     "--maxf", "888",
-# ]
-
-# args = parse_args()
-
-# my_provider = provider_injections.provider_power_law(
-#     f0=800,
-#     h0=2.4865e-23,
-#     mc=4e-4,
-#     n=11/3,
-# )
-
-# run_tcw_injection(args, inj_provider=my_provider)
-
-# -----------------------------------------------------------------------------
-# 6. Inject one source, heterodyne with another:
-# -----------------------------------------------------------------------------
-
-args = parse_args()
-
-inj_provider = provider_injections.provider_power_law(
-    f0=800,
-    h0=2.4865e-23,
-    mc=4e-4,
-    n=11/3,
-)
-
-sour_to_het = provider_injections.provider_power_law(
-    f0=800,
-    h0=0.0,
-    mc=4e-4,
-    n=11/3,
-)
-
-run_tcw_injection(
-    args,
-    inj_provider=inj_provider,
-    sour_to_het=sour_to_het,
-)
-
-# =============================================================================
-# =============================================================================
-
-
-
-
-def main():
-    args = parse_args()
-    run_tcw_injection(args)
+    return run_tcw_injection(
+        args, inj_provider=inj_provider, sour_to_het=sour_to_het,
+    )
 
 
 if __name__ == "__main__":

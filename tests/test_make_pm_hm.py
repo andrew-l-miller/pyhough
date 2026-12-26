@@ -1,48 +1,19 @@
-
 import numpy as np
-from pyhough import pm
-from pyhough import hm
+
+from pyhough import pm, hm
 
 
 def test_make_pm_hm():
-
-    np.random.seed(42)
-
-    sec_per_month = 30 * 86400
-    TFFT = 1800
-
-    fmax = 101
-    fmin = 100
-    df = 1 / TFFT
-
-    times = np.arange(0, sec_per_month, TFFT)
-    freqs = np.arange(fmin, fmax, df)
-
-    Ntimes = len(times)
-    Nfreqs = len(freqs)
-
-    spec = pm.simulate_spectrogram(Ntimes, Nfreqs)
-
-    pm_times, pm_freqs, pm_pows, index = (
-        pm.make_peakmap_from_spectrogram(times, freqs, spec)
-    )
-
-    assert len(pm_times) == len(pm_freqs)
-    assert len(pm_freqs) == len(pm_pows)
-
-    dsd = df / sec_per_month
-    sdgrid = hm.make_sd_grid(0., dsd)
-
-    Nsds = len(sdgrid)
-
-    Nf0 = int(np.ceil(
-        (np.max(pm_freqs) - np.min(pm_freqs)) / df
-    ))
-
-    hmap = hm.hfdf_hough(
-        pm_times, pm_freqs, TFFT, sdgrid, t0=0.0
-    )
-
-    assert np.shape(hmap) == (Nsds, Nf0)
-    assert np.all(pm_freqs >= fmin)
-    assert np.all(pm_freqs <= fmax)
+    rng = np.random.default_rng(42)
+    tfft = 8.0
+    times = np.arange(32) * tfft
+    freqs = 100.0 + np.arange(64) / tfft
+    spec = rng.exponential(size=(len(freqs), len(times)))
+    pt, pf, pp, index = pm.make_peakmap_from_spectrogram(times, freqs, spec)
+    assert pt.shape == pf.shape == pp.shape
+    assert len(index) == len(times) + 1 and index[-1] == len(pf)
+    assert np.all((pf >= freqs[0]) & (pf <= freqs[-1]))
+    sdgrid = hm.make_sd_grid(0.0, 1 / (tfft * (times[-1] - times[0])))
+    hmap = hm.hfdf_hough(pt, pf, tfft, sdgrid, t0=0.0)
+    assert hmap.shape == (len(sdgrid), int(np.rint((pf.max() - pf.min()) * tfft)) + 1)
+    assert hmap.max() > 0

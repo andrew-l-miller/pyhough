@@ -47,7 +47,7 @@ def hfdf_hough_transients(peaks, hm_job):
 
     nbin_x = int(np.ceil((abs(finx - inix)) / ddx))
 
-    ii = np.squeeze(np.argwhere(np.diff(peaks[0, :])))
+    ii = np.r_[np.flatnonzero(np.diff(peaks[0, :])), peaks.shape[1] - 1]
     nTimeSteps = len(ii)
 
     ii0 = 0
@@ -261,8 +261,7 @@ def cbc_shorten_gridk(gridk, mink, maxk, frac_around=0.15):
     return reduced_gridk
 
 def get_f0_from_x0(x0, n):
-    f0 = x0**(-1 / (n - 1))
-    return f0
+    return pyhough.physics.get_f0_from_x0(x0, n)
 
 import numpy as np
 import numba as nb
@@ -338,8 +337,10 @@ def LongT_GENERALIZED_fasthough_nonuni(peakss, hm_job):
         xpeaks = peakss[1, :] ** (-pow_val)
     
     # Create non-uniform grid
-    freq_grid = np.arange(minf0, maxf0 + df, df)
-    gridx = np.flip(1.0 / (freq_grid ** pow_val))
+    Nf = int(np.floor((maxf0 - minf0) / df + 1.0 + 1e-12))
+    freq_grid = minf0 + df * np.arange(Nf, dtype=float)
+    gridx = (np.log(freq_grid) if braking_index == 1
+             else np.flip(freq_grid ** (-pow_val)))
     
     # Call the fast vectorized version
     binh_df0 = original_version_nonuni_fast(
@@ -354,6 +355,12 @@ def LongT_GENERALIZED_fasthough_nonuni(peakss, hm_job):
     hm_job['which_hough'] = 'gfh_nonuni'
     
     return hfdf, hm_job
+
+
+def _log_histogram_edges(gridx):
+    # An exact logarithmic intercept can round just below an edge after
+    # log(f) + k*t. Use the same two-ULP tolerance in counts and statistics.
+    return np.nextafter(np.nextafter(gridx, -np.inf), -np.inf)
 
 
 def original_version_nonuni_fast(xpeaks, tpeaks, gridk, gridx, weights, braking_index):
@@ -382,21 +389,16 @@ def original_version_nonuni_fast(xpeaks, tpeaks, gridk, gridx, weights, braking_
         Hough map of shape (nbin_k, num_bins)
     """
     
-    pow_val = braking_index - 1
+    pow_val = 1 if braking_index == 1 else braking_index - 1
     num_bins = len(gridx) - 1
     
     # Create bin edges from the grid points
-    bin_edges = np.concatenate([gridx, [np.inf]])
+    edges = _log_histogram_edges(gridx) if braking_index == 1 else gridx
+    bin_edges = np.concatenate([edges, [np.inf]])
     
-    # Normalize time by smallest k step for numerical stability
-    dk_diff = np.diff(gridk)
-    if len(dk_diff) > 0:
-        dk = np.min(np.abs(dk_diff))
-    else:
-        dk = 1.0
-    
-    slopes = gridk / dk
-    tt_norm = tpeaks * dk * pow_val
+    # Match the multiplication order used for the expected counts.
+    slopes = pow_val * gridk
+    tt_norm = tpeaks
     
     # THE KEY VECTORIZATION: Use list comprehension to process all k values at once
     # This is the same trick as LongT_GENERALIZED_fasthough
@@ -499,6 +501,9 @@ def get_hough_axis_labels(n):
     Returns LaTeX strings for x0 and k axis labels with correct units.
     """
 
+    if n == 1:
+        return r"$\ln(f_0/\mathrm{Hz})$", r"$k\;[\mathrm{s}^{-1}]$"
+
     # exponents
     x_exp = -(n - 1)
     k_exp = 2 - n
@@ -535,7 +540,7 @@ def vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
         k grid used in the Hough map.
 
     n : float
-        Braking index, with x = f^{-(n-1)}.
+        Braking index, with x = f^{-(n-1)} or log(f) for n=1.
 
     TFFT : float
         FFT duration in seconds. df = 1/TFFT.
@@ -544,6 +549,9 @@ def vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
         Must contain:
             tim       : SFT times in MJD
             freq_band : [fmin, fmax] in Hz
+        Optional:
+            freqs     : actual eligible FFT frequency bins in Hz. If omitted,
+                        use the inclusive grid derived from freq_band and TFFT.
 
     epoch : float
         Hough reference epoch in MJD.
@@ -611,10 +619,15 @@ def vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
 
     f_sample = fmin + df * np.arange(Nf, dtype=float)
 
-    # x-bin boundaries -- identical construction to the Hough
-    xedges = np.flip(
-        1.0 / f_sample**pow_val
-    )
+    # The Hough edges are determined by the requested frequency band.
+    xedges = (_log_histogram_edges(np.log(f_sample)) if n == 1
+              else np.flip(f_sample ** (-pow_val)))
+    # Optionally restrict opportunities to actual eligible FFT frequency bins.
+    available = (basic_info.get("freqs") if isinstance(basic_info, dict)
+                 else getattr(basic_info, "freqs", None))
+    if available is not None:
+        f_sample = np.asarray(available, dtype=float).reshape(-1)
+        Nf = f_sample.size
 
     # ---------------------------------------------------------
     # Output arrays
@@ -624,7 +637,7 @@ def vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
     VAR = np.zeros((Nx, Nk), dtype=float)
 
     # Frequency -> x
-    x_sample = f_sample ** (-pow_val)
+    x_sample = np.log(f_sample) if n == 1 else f_sample ** (-pow_val)
 
     # ---------------------------------------------------------
     # Per-SFT probabilities repeated over frequency
@@ -651,6 +664,8 @@ def vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
 
     if n not in (3, 5, 7):
         gridk = -gridk
+    if n == 1:
+        pow_val = 1.0
 
     # ---------------------------------------------------------
     # Loop over k
@@ -769,7 +784,8 @@ def FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
 ):
     """
     Compute MU and ST for GFH with per-SFT p0.
-    pow_val = n - 1 (e.g., 2 for n=3).
+    pow_val = n - 1 (e.g., 2 for n=3; 0 for exponential spin-down).
+    basic_info may optionally include freqs, the actual eligible FFT bins.
     Returns arrays of shape (Nx, Nk).
     """
 
@@ -801,12 +817,22 @@ def FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
     Nf = int(np.floor((fmax - fmin) / df + 1.0 + 1e-12))
     f_sample = fmin + df * np.arange(Nf, dtype=float)
 
-    x_sample = f_sample ** (-pow_val)
-    xedges = np.flip(x_sample)
+    exponential = pow_val == 0
+    xedges = (_log_histogram_edges(np.log(f_sample)) if exponential
+              else np.flip(f_sample ** (-pow_val)))
+    available = (basic_info.get("freqs") if isinstance(basic_info, dict)
+                 else getattr(basic_info, "freqs", None))
+    if available is not None:
+        f_sample = np.sort(np.asarray(available, dtype=float).reshape(-1))
+    # The compiled loop scans reversed x_sample in increasing x order.
+    x_sample = (np.log(f_sample[::-1]) if exponential
+                else f_sample ** (-pow_val))
 
     # Match original chirp sign convention
     if pow_val not in (2, 4, 6):
         gridk = -gridk
+    if exponential:
+        pow_val = 1.0
 
     MU, VAR = _compute_mu_var_numba(
         gridx, gridk, tsec, x_sample,

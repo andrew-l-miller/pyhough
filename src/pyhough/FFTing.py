@@ -78,7 +78,6 @@ def pswindow(typ, length, par=None):
             Window array of shape (length,)
     """
     y = np.ones(length)
-    len2 = length // 2
     len4 = int(np.ceil(length / 4))
 
     # Map numeric types to strings
@@ -98,15 +97,18 @@ def pswindow(typ, length, par=None):
 
     typ = str(typ).lower()
 
-    if typ == 'bartlett':
-        y[:len2] = np.arange(1, len2+1) / len2
-        y[len2:] = y[len2-1::-1]
-        y *= np.sqrt(3)
-
-    elif typ == 'hanning':
-        y[:len2] = 1 - np.cos(np.arange(1, len2+1) * np.pi / len2)
-        y[len2:] = y[len2-1::-1]
-        y *= np.sqrt(2/3)
+    if typ in ('bartlett', 'hanning'):
+        # Preserve the original even-length windows and normalization.
+        # For odd lengths there is one central maximum, not two.
+        if length <= 1:
+            return y
+        half = (length + 1) // 2
+        ramp = np.minimum(np.arange(1, length + 1),
+                          np.arange(length, 0, -1))
+        if typ == 'bartlett':
+            y = (ramp / half) * np.sqrt(3)
+        else:
+            y = (1 - np.cos(ramp * np.pi / half)) * np.sqrt(2/3)
 
     elif typ == 'flatcos':
         y[:len4] = (1 - np.cos(np.arange(1, len4+1) * np.pi / len4)) / 2
@@ -149,6 +151,7 @@ def get_original_strains(sft):
 
 def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FFT=0,downsamp=False,band=False,white_noise=False,win=3,sour_to_het=None):
     
+    band = band or downsamp
     strains =  get_original_strains(sft)
     
     nsamps = len(strains)
@@ -194,6 +197,7 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
     tf_map = np.zeros_like(all_FFTs, dtype=float)
 
     gps0 = sfdb_head.gps_sec
+    sour = inj_provider.ctx.source if inj_provider is not None else None
 
     for jj in range(num_FFTs):
         if ind == 0:
@@ -211,6 +215,13 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
         xx = np.fft.fft(x)
         full_sft = np.sqrt(2) * xx[:nfft//2] ### sqrt(2) is bilat to unilat parameter, coming from neglecting neg freqs
         new_gps_sec = gps0 + (1/2) * ind * TFFT
+        # All-zero FFTs represent gaps or vetoed data. Preserve zero-filled
+        # output columns; never synthesize noise or inject into these FFTs.
+        if not np.any(full_sft):
+            all_t0s.append(new_gps_sec)
+            ind += 1
+            continue
+
         mjd_time = time_conversions.gps2mjd(new_gps_sec)
         if white_noise:
             normd = np.sqrt(dt/nfft)
@@ -218,12 +229,9 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
             full_sft,full_sps = sub_whitenoise(nfft // 2,normd,normw)
             norm_factor = normd * normw * np.sqrt(2) 
         else:
-            full_sps = np.sqrt(medfilt(np.abs(full_sft)**2, kernel_size=21)) / np.log(2)
+            full_sps = np.sqrt(medfilt(np.abs(full_sft)**2, kernel_size=21) / np.log(2))
 
         if inj_provider is not None:
-            if jj == 0:
-                sour = inj_provider.ctx.source
-
             if downsamp:
                 dsfact,NORM = calc_dsfact(dt,minf,maxf)
                 nsamp_orig = len(full_sft)
@@ -252,25 +260,15 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
             if downsamp:
                 fsss = fsss - fr1
             
-            if np.sum(np.abs(full_sft)) == 0:
-                full_sps = full_sft[k1:k2] * 0
-                full_sft = full_sps
-#             else:
-#                 spec_freqs = freqs[k1:k2]
-# #                 plt.semilogy(spec_freqs,np.abs(full_sft[k1:k2]))
-# #                 plt.show()
+            phase_evol = inject.phase_from_frequency(tt,fsss)
+            sig_t = amps * (sour.Hp() * sid1 + sour.Hc() * sid2) * np.exp(1j * phase_evol)
+            if downsamp:
+                full_sft = inject.inject_sig_into_sft(sig_t,full_sft[k1:k2],NORM)
             else:
+                full_sft = inject.inject_sig_into_sft(sig_t,full_sft,NORM)
+                full_sft = full_sft[k1:k2]
 
-                phase_evol = inject.phase_from_frequency(tt,fsss)
-                sig_t = amps * (sour.Hp() * sid1 + sour.Hc() * sid2) * np.exp(1j * phase_evol)
-                # sig_t = amps * np.exp(1j * phase_evol) 
-                if downsamp:
-                    full_sft = inject.inject_sig_into_sft(sig_t,full_sft[k1:k2],NORM)
-                else:
-                    full_sft = inject.inject_sig_into_sft(sig_t,full_sft,NORM)
-                    full_sft = full_sft[k1:k2]
-
-                full_sps = full_sps[k1:k2]
+            full_sps = full_sps[k1:k2]
         else:
             if band:
                 full_sft = full_sft[k1:k2]
@@ -280,7 +278,7 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
             full_sft = heterodyne_from_sft(
                 full_sft,
                 sour_to_het=sour_to_het,
-                dtori=dtnew,
+                dtori=TFFT / len(full_sft),
                 mjd=mjd_time,
                 lfftori=len(full_sft),
                 gps0=gps0,
@@ -291,14 +289,18 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
                 
         all_FFTs[jj, :] = full_sft
         all_SPSs[jj, :] = full_sps
-        if white_noise:
-            tf_map[jj, :] = np.abs(full_sft)**2 / (full_sps / norm_factor) **2
-        else:
-            tf_map[jj, :] = np.abs(full_sft)**2 / full_sps **2
+        noise_amp = full_sps / norm_factor if white_noise else full_sps
+        tf_map[jj, :] = np.divide(
+            np.abs(full_sft)**2, noise_amp**2,
+            out=np.zeros_like(noise_amp, dtype=float),
+            where=noise_amp > 0
+        )
 
         all_t0s.append(new_gps_sec)
         ind += 1
 
+    if band:
+        freqs = freqs[k1:k2]
     return all_t0s,freqs,all_FFTs.T, all_SPSs.T, tf_map.T
 
 
