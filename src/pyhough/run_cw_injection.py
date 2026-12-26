@@ -3,7 +3,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import glob
-from pyhough import pm,hm
+from pyhough import pm,hm,cand_sel
 
 from create_sfdbs.read_sfdb import sfdb_read_an_FFT
 from create_sfdbs.convert_sciseg_file import load_sciseg_file,time_in_science
@@ -163,6 +163,21 @@ def parse_args(argv=None, trials=None, default_trial="cli"):
         type=float,
         default=2.5,
         help="Equalized-power threshold used when constructing the peakmap.",
+    )
+
+    parser.add_argument(
+        "--candidate-fraction", "--fap",
+        type=float,
+        default=0.01,
+        help="Fraction of Hough pixels used to set the primary candidate quota.",
+    )
+
+    parser.add_argument(
+        "--peak-mode",
+        type=int,
+        choices=[1, 2],
+        default=2,
+        help="FH candidate selection: one primary or primary plus secondary.",
     )
 
     parser.add_argument(
@@ -428,6 +443,7 @@ def run_cw_injection(args,inj_provider = None):
 
     df = 1/tfft # the frequency bin size
     
+    fh_result = None
     if args.run_hough:
         Tobs = np.max(allt0s-allt0s[0]) # the duration of the peakmap in seconds
         ref_perc_time = args.ref_perc_time # reference time for the Hough at which f0 is determined, set any number between 0 (beginning), 100 (end)
@@ -440,6 +456,22 @@ def run_cw_injection(args,inj_provider = None):
 
         hmap = hm.hfdf_hough(pm_times,freqs_new,tfft,sdgrid,t00_ref_time)
         fs_for_hmap_from_pm = np.min(freqs_new) + df * np.arange(hmap.shape[1])
+
+        fraction = getattr(args, "candidate_fraction", 0.01)
+        if not 0 < fraction <= 1:
+            raise ValueError("candidate_fraction must be in (0,1]")
+        in_search = (fs_for_hmap_from_pm >= minf) & (fs_for_hmap_from_pm <= maxf)
+        quota = max(1, int(np.count_nonzero(in_search)*len(sdgrid)*fraction))
+        cand, cand_info, checkF = cand_sel.hfdf_peak(
+            hmap, fs_for_hmap_from_pm, sdgrid, quota, minf=minf, maxf=maxf,
+            peak_mode=getattr(args, "peak_mode", 2),
+            patch=[position[0], position[1], 0., 0., 0.])
+        cand_info["epoch"] = t00_ref_time
+        cand_info["df"] = df
+        cand_info["dfdot"] = dsd
+        significant = np.isfinite(cand[5]) & (cand[5] > 5.)
+        print(f"FH candidates: {cand.shape[1]} selected, {significant.sum()} with robust CR > 5")
+        fh_result = cand, cand_info, checkF
 
         if inj_provider is not None and custom is False:
             fnew = f0_inj + fdot_inj * Tobs * ref_perc_time
@@ -456,6 +488,7 @@ def run_cw_injection(args,inj_provider = None):
     test_exp_dist(spec.flatten()[spec.flatten()>0],500)
 
     print("done")
+    return fh_result
 
 
 # =============================================================================

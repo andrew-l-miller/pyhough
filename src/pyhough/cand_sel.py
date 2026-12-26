@@ -93,8 +93,9 @@ def select_cands_transients_nonuni(
     frfin = float(hm_job["maxf"])
 
     # x-range (used in MATLAB cut_gd2); here used to crop in x if desired
-    xmin = 1.0 / (frfin ** pow_)
-    xmax = 1.0 / (frini ** pow_)
+    limits = np.array([frini, frfin])
+    bounds = np.log(limits) if braking_index == 1 else limits**(-pow_)
+    xmin, xmax = bounds.min(), bounds.max()
 
     gridk = np.asarray(hm_job["gridk"], dtype=float)
     dur = hm_job["dur"]
@@ -136,6 +137,7 @@ def select_cands_transients_nonuni(
         xmask = np.ones_like(gridx, dtype=bool)
 
     y = y_full[xmask, :]
+    dx = np.broadcast_to(np.asarray(dx).ravel(), (Nx,))[xmask]
     fr = gridx[xmask]  # "fr" in MATLAB variable naming is x-grid here
 
     # also crop MU/ST if provided
@@ -163,6 +165,9 @@ def select_cands_transients_nonuni(
     ym = y[np.arange(y.shape[0]), im]  # (Nx,)
 
     N = ym.size
+    kcand = min(int(kcand), N)
+    if kcand < 1:
+        raise ValueError("kcand must be positive")
     df = N / kcand
     # MATLAB: ix=round(1:df:N); ix=[ix N+1];
     # In Python 0-based, we build boundaries in [0..N]
@@ -238,7 +243,7 @@ def select_cands_transients_nonuni(
             cand[11, jj] = 0.0             # dn removed -> set 0
             # dx(iii): allow scalar or vector
             cand[12, jj] = dx[iii] if hasattr(dx, "__len__") else float(dx)
-            cand[13, jj] = cand[0, jj] ** (-1.0 / (cand[6, jj] - 1.0))  # recovered f0
+            cand[13, jj] = (np.exp(cand[0, jj]) if braking_index == 1 else cand[0, jj] ** (-1.0 / (braking_index - 1.0)))  # recovered f0
             cand[14, jj] = cand[3, jj] * (cand[13, jj] ** cand[6, jj])  # recovered fdot0
             if use_analytic:
                 cand[15, jj] = MUc[iii, k_idx]
@@ -270,7 +275,7 @@ def select_cands_transients_nonuni(
                 cand[10, jj] = hm_job["df"]
                 cand[11, jj] = 0.0
                 cand[12, jj] = dx[iii2] if hasattr(dx, "__len__") else float(dx)
-                cand[13, jj] = cand[0, jj] ** (-1.0 / (cand[6, jj] - 1.0))
+                cand[13, jj] = (np.exp(cand[0, jj]) if braking_index == 1 else cand[0, jj] ** (-1.0 / (braking_index - 1.0)))
                 cand[14, jj] = cand[3, jj] * (cand[13, jj] ** cand[6, jj])
                 if use_analytic:
                     cand[15, jj] = MUc[iii2, k_idx2]
@@ -461,6 +466,84 @@ def plot_CR_histogram_with_inset(
 
 
 
+def hfdf_peak(hfdf, freqs, sdgrid, kcand, *, minf=None, maxf=None,
+              peak_mode=2, frenh=1., patch=None):
+    """Frequency-Hough candidate selection translated from MATLAB hfdf_peak.
+
+    hfdf is (Nfdot, Nfrequency), as returned by hm.hfdf_hough. Frequency
+    and fdot grids are physical Hz and Hz/s (no correct_sampling conversion
+    is needed). Divide the frequency band into kcand strips; estimate median
+    and MAD from the per-frequency maxima in each strip and its neighbors.
+    Mode 2 also searches for a well-separated secondary peak.
+
+    Returns (cand, job_info, checkF). The 9 candidate rows match MATLAB:
+    frequency, longitude, latitude, fdot, count, robust CR, dlon, dlat, type.
+    For a zero local MAD, CR is NaN: the count can be reported but no
+    significance can be assigned. checkF["ix"] uses zero-based boundaries.
+    """
+    f, sd = np.asarray(freqs, float), np.asarray(sdgrid, float)
+    y = np.asarray(hfdf, float)
+    if f.ndim != 1 or sd.ndim != 1 or y.shape != (sd.size,f.size):
+        raise ValueError("Expected FH shape (len(sdgrid), len(freqs))")
+    if not f.size or not sd.size or not np.all(np.isfinite(y)):
+        raise ValueError("FH map must be nonempty and finite")
+    if np.any(np.diff(f) <= 0) or np.any(np.diff(sd) <= 0):
+        raise ValueError("Frequency and spin-down grids must increase")
+    if peak_mode not in (1,2) or frenh <= 0 or kcand < 1 or int(kcand) != kcand:
+        raise ValueError("Invalid peak_mode, frenh or kcand")
+    patch = np.zeros(5) if patch is None else np.asarray(patch, float)
+    if patch.shape != (5,):
+        raise ValueError("patch must contain longitude, latitude and three spacings")
+    mask = (f >= (f[0] if minf is None else minf)) & (f <= (f[-1] if maxf is None else maxf))
+    f, y = f[mask], y[:,mask]
+    if not f.size:
+        raise ValueError("Empty frequency search interval")
+    N = f.size
+    kcand = min(int(kcand),N)
+    ix = np.floor(np.arange(kcand+1)*N/kcand+.5).astype(int)
+    im = np.argmax(y, axis=0)
+    ym = y[im,np.arange(N)]
+    robst = robstat(y)
+    med, std = np.empty(kcand), np.empty(kcand)
+    for i in range(kcand):
+        segment = ym[ix[max(0,i-1)]:ix[min(kcand,i+2)]]
+        med[i],std[i] = robstat(segment)[:2]
+
+    candidates, blocks = [], []
+    mno = int(np.floor(4*frenh+.5))
+
+    def add(j, i, kind):
+        amp = ym[j]
+        cr = (amp-med[i])/std[i] if std[i] > 0 else np.nan
+        candidates.append([f[j],patch[0],patch[1],sd[im[j]],amp,cr,
+                           patch[2]/2,abs(patch[3]-patch[4])/4,kind])
+        blocks.append(i)
+
+    for i in range(kcand):
+        if med[i] <= 0:
+            continue
+        lo,hi = ix[i:i+2]
+        yy = ym[lo:hi].copy()
+        ima = int(np.argmax(yy))
+        ma = yy[ima]
+        if ma <= med[i] or ma <= robst[0]/2:
+            continue
+        add(lo+ima,i,1)
+        if peak_mode == 2:
+            yy[max(0,ima-mno):min(len(yy),ima+mno+1)] = 0
+            ima1 = int(np.argmax(yy))
+            if abs(ima1-ima) > 2*mno and yy[ima1] > med[i]:
+                add(lo+ima1,i,2)
+
+    cand = np.asarray(candidates,float).T if candidates else np.empty((9,0))
+    job_info = dict(ncand=cand.shape[1], kcand=kcand, robst=robst,
+                    robmed=med, robstd=std,
+                    fap=cand.shape[1]/y.size,
+                    proc={"F_hfdf_peak":{"kcand":kcand,"mode":peak_mode,"mno":mno}})
+    checkF = dict(ix=ix, candidate_block=np.asarray(blocks,dtype=int))
+    return cand, job_info, checkF
+
+
 def select_cands_auto(hfdf, hm_job, kcand, dn=0):
     n = hm_job["n"]
     p = n - 1
@@ -595,7 +678,9 @@ def select_cands_2d(hfdf, hm_job, kcand, dn=0,
     if y.shape != (Nx, Nk):
         raise ValueError("Hough map shape mismatch")
 
-    mask = (x >= hm_job["maxf"]**(-p)) & (x <= hm_job["minf"]**(-p))
+    limits = np.array([hm_job["minf"], hm_job["maxf"]], dtype=float)
+    bounds = np.log(limits) if n == 1 else limits**(-p)
+    mask = (x >= bounds.min()) & (x <= bounds.max())
     if not mask.any():
         mask[:] = True
 
@@ -635,7 +720,7 @@ def select_cands_2d(hfdf, hm_job, kcand, dn=0,
                     break
 
                 ix, ik = i+a, j+b
-                f0 = x[ix]**(-1/p)
+                f0 = np.exp(x[ix]) if n == 1 else x[ix]**(-1/p)
 
                 candidates.append([
                     x[ix], *patch[:2], k[ik], amp, amp, n,
@@ -676,7 +761,10 @@ def select_cands_global(hfdf, hm_job, kcand, dn=0, min_sep=0):
     if y.shape != (Nx, Nk):
         raise ValueError("Hough map shape mismatch")
 
-    mask = (x >= hm_job["maxf"]**(-p)) & (x <= hm_job["minf"]**(-p))
+    # n=0 is an ordinary FH (x=f), n=1 uses log(f).
+    limits = np.array([hm_job["minf"], hm_job["maxf"]], dtype=float)
+    bounds = np.log(limits) if n == 1 else limits**(-p)
+    mask = (x >= bounds.min()) & (x <= bounds.max())
     if not mask.any():
         mask[:] = True
 
@@ -712,7 +800,7 @@ def select_cands_global(hfdf, hm_job, kcand, dn=0, min_sep=0):
             continue
 
         amp = y[ix, ik]
-        f0 = x[ix]**(-1/p)
+        f0 = np.exp(x[ix]) if n == 1 else x[ix]**(-1/p)
 
         candidates.append([
             x[ix], *patch[:2], k[ik], amp, amp, n,

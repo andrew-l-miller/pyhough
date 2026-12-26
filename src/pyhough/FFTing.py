@@ -1,6 +1,7 @@
 
 import numpy as np
 from scipy.signal import medfilt
+from numba import njit
 import matplotlib.pyplot as plt
 from pyhough import inject
 from pyhough import time_conversions
@@ -149,7 +150,164 @@ def get_original_strains(sft):
     
     return strains
 
-def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FFT=0,downsamp=False,band=False,white_noise=False,win=3,sour_to_het=None):
+@njit
+def _reestimate_ar_power(x, w, maxage, twoway_flag):
+    """Directional recursions and restart rules from USE_reestimate_pow_spec."""
+    N = len(x)
+    maxdin = 2.5
+    xamed = np.zeros(N)
+    xamed[-1] = x[-1]
+    age, k, w_norm, xw = 0, N-2, 0., 0.
+    kinizio = 0
+    # Reverse sweep: the last bin is the initial reference, but is not
+    # included in the first weighted update (as in the MATLAB routine).
+    while k >= 0:
+        ratio = x[k]/xamed[k+1] if xamed[k+1] != 0 else 1.
+        if ratio <= maxdin:
+            age = 0
+            xw = x[k]+w*xw
+            w_norm = 1+w*w_norm
+            xamed[k] = xw/w_norm
+        else:
+            if age == 0:
+                kinizio = k
+            age += 1
+            ad = x[kinizio+1] if ratio >= 10*maxdin else x[k]
+            xw = ad+w*xw
+            w_norm = 1+w*w_norm
+            xamed[k] = xamed[k+1]
+        if age <= maxage:
+            k -= 1
+        else:
+            k = min(k+age-1, N-1)
+            if k < N-1:
+                xamed[k+1] = x[k]
+            age = 0
+
+    if not twoway_flag:
+        return xamed
+    high_to_low = xamed.copy()
+    age, k, w_norm, xw = 0, 0, 0., 0.
+    xamed[0] = x[0]
+    # Forward sweep: both boundary bins use ratio=1, unlike the reverse
+    # initialization. Keep that asymmetry for MATLAB compatibility.
+    while k < N:
+        ratio = (x[k]/xamed[k-1]
+                 if 0 < k < N-1 and xamed[k-1] != 0 else 1.)
+        if ratio <= maxdin:
+            age = 0
+            xw = x[k]+w*xw
+            w_norm = 1+w*w_norm
+            xamed[k] = xw/w_norm
+        else:
+            if age == 0:
+                kinizio = k
+            age += 1
+            ad = x[kinizio-1] if ratio >= 10*maxdin else x[k]
+            xw = ad+w*xw
+            w_norm = 1+w*w_norm
+            xamed[k] = xamed[k-1]
+        if age <= maxage:
+            k += 1
+        else:
+            k = max(k-age+1, 0)
+            if k > 0:
+                xamed[k-1] = x[k]
+            age = 0
+    return (high_to_low+xamed)/2
+
+
+def USE_reestimate_pow_spec(new_sft, df, normd, normw,
+                            twoway_flag=1, tau=1., maxage=10):
+    """Estimate one-sided ASD using the supplied MATLAB AR algorithm.
+
+    tau is the frequency memory in Hz; w=exp(-df/tau). Freeze the estimate
+    above power ratio 2.5, replace extreme updates (ratio >=25), and rewind
+    after maxage bins. The two directional power estimates are averaged
+    before taking the square root. Output is sqrt(power)*normd*normw*sqrt(2).
+
+    Unlike the MATLAB default-variable typo, an explicit twoway_flag=0
+    actually selects the high-to-low sweep only.
+    """
+    sft = np.asarray(new_sft, dtype=np.complex128)
+    if sft.ndim != 1 or not sft.size or not np.all(np.isfinite(sft)):
+        raise ValueError("new_sft must be a nonempty finite 1D FFT")
+    if not np.all(np.isfinite([df, normd, normw, tau])) or min(df,normd,normw,tau) <= 0:
+        raise ValueError("df, normd, normw and tau must be finite and positive")
+    if twoway_flag not in (0,1) or maxage < 0 or int(maxage) != maxage:
+        raise ValueError("twoway_flag must be 0 or 1 and maxage a nonnegative integer")
+    power = _reestimate_ar_power(abs(sft)**2, np.exp(-df/tau),
+                                 int(maxage), bool(twoway_flag))
+    return np.sqrt(power)*normd*normw*np.sqrt(2.)
+
+
+# Python-style spelling of the same function.
+use_reestimate_pow_spec = USE_reestimate_pow_spec
+
+
+def _long_psd(strains, dt, nfft, win, L, K, mode):
+    """Projected noise powers in the internal sqrt(2)*FFT convention."""
+    M = int(round(L/dt))
+    if M % nfft or M % 2 or K < 1 or int(K) != K:
+        raise ValueError("Require integer long/short FFT ratio and positive integer K")
+    ws, wl = pswindow(win, nfft), pswindow(win, M)
+    starts, powers = [], []
+    for b in range(0, len(strains)-M+1, M):
+        y = strains[b:b+M]
+        if not np.all(np.isfinite(y)) or not np.any(y):
+            continue
+        z = np.fft.fft(y*wl)[:M//2]
+        p = USE_reestimate_pow_spec(z, 1./L, 1/np.sqrt(2.), 1.)**2 if mode == "ar" else abs(z)**2
+        starts.append(b)
+        powers.append(p)
+    starts, powers = np.asarray(starts), np.asarray(powers)
+    if len(starts) < 2:
+        raise ValueError("Need at least two live complete long PSD blocks")
+    scale = np.mean(ws**2)/np.mean(wl**2)
+    bins = np.arange(nfft//2)*(M//nfft)
+    G = np.fft.fft(abs(np.fft.fft(ws, M))**2/(M*np.sum(ws**2)))
+    last, result = None, None
+    for t in range(0, len(strains), nfft//2):
+        nreal = min(nfft, len(strains)-t)
+        valid = np.flatnonzero((starts+M <= t) | (starts >= t+nreal))
+        if not len(valid):
+            raise ValueError("No disjoint reference PSD blocks")
+        order = np.argsort(abs(starts[valid]+M/2-t-nreal/2), kind="stable")
+        use = tuple(sorted(valid[order[:K]]))
+        if use != last or nreal < nfft:
+            p = powers[list(use)].mean(axis=0)
+            p = np.r_[p, p[-1], p[:0:-1]]
+            kernel = G if nreal == nfft else np.fft.fft(
+                abs(np.fft.fft(ws[:nreal], M))**2/(M*np.sum(ws**2)))
+            # Convert the long-FFT power to units of the original short
+            # sqrt(2)*FFT output. MATLAB returns physical ASD instead.
+            q = (2*nfft/M)*scale*np.fft.ifft(np.fft.fft(p)*kernel).real[bins]
+            if np.any(~np.isfinite(q)) or np.any(q <= 0):
+                raise ValueError("Nonpositive projected PSD")
+            result = np.sqrt(q)
+            last = use
+        yield result
+
+
+def change_fft_length_longpsd(sft, sfdb_head, TFFT, minf, maxf,
+                              L=4., K=8, mode="ar", **kwargs):
+    """Shorten FFTs with nearest disjoint long PSD blocks (MATLAB port).
+
+    Return the same tuple and SPS units as change_FFT_length. Use a Gaussian
+    master FFT and white_noise=False for a white-noise control. As in MATLAB,
+    white_noise=True and TFFT other than 0.5 or 1 s bypass long PSD estimation.
+    """
+    if mode not in ("ar", "raw"):
+        raise ValueError("mode must be ar or raw")
+    if kwargs.get("white_noise", False) or TFFT not in (.5, 1.):
+        return change_FFT_length(sft, sfdb_head, TFFT, minf, maxf, **kwargs)
+    if L not in (2., 3., 4.):
+        raise ValueError("L must be 2, 3 or 4 seconds")
+    return change_FFT_length(sft, sfdb_head, TFFT, minf, maxf,
+                             long_psd=(L,K,mode), **kwargs)
+
+
+def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FFT=0,downsamp=False,band=False,white_noise=False,win=3,sour_to_het=None,psd_method="median",long_psd=None):
     
     band = band or downsamp
     strains =  get_original_strains(sft)
@@ -199,7 +357,10 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
     gps0 = sfdb_head.gps_sec
     sour = inj_provider.ctx.source if inj_provider is not None else None
 
+    estimates = (_long_psd(strains_to_fft, dt, nfft, win, *long_psd)
+                 if long_psd is not None and np.any(strains_to_fft) else None)
     for jj in range(num_FFTs):
+        projected = next(estimates) if estimates is not None else None
         if ind == 0:
             x = strains_to_fft[:nfft]
         elif ind == num_FFTs - 1 or ind == cond2:
@@ -228,8 +389,14 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
             normw = sfdb_head.normw
             full_sft,full_sps = sub_whitenoise(nfft // 2,normd,normw)
             norm_factor = normd * normw * np.sqrt(2) 
-        else:
+        elif projected is not None:
+            full_sps = projected
+        elif psd_method == "ar":
+            full_sps = USE_reestimate_pow_spec(full_sft, df, 1/np.sqrt(2.), 1.)
+        elif psd_method == "median":
             full_sps = np.sqrt(medfilt(np.abs(full_sft)**2, kernel_size=21) / np.log(2))
+        else:
+            raise ValueError("psd_method must be median or ar")
 
         if inj_provider is not None:
             if downsamp:

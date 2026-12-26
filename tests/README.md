@@ -5,8 +5,37 @@ Run from the repository root:
 ```bash
 python -m pip install -e . pytest pytest-cov
 python -m pytest -ra
+python -m pytest --scientific-report -ra
 python -m pytest -ra --cov=pyhough --cov-report=term-missing
 ```
+
+## Detailed scientific output
+
+Use `python -m pytest --scientific-report -ra` to show the number of collected
+cases per file (including parametrizations), every test name and pass/fail
+status, and a scientific diagnostics section for the integration tests.
+For the integration tests alone:
+
+```bash
+python -m pytest tests/integration/ --scientific-report -ra
+```
+
+The report prints the actual injection parameters, synthetic noise convention,
+FFT settings, thresholds, reference epoch, expected/recovered parameters, number
+counts and, where appropriate, critical ratio (CR) and coincidence distance.
+The binary test also reports expected and recovered coalescence times.
+For the power-law recovery tests, optional report-only CR diagnostics use
+the map of all frequency-time opportunities and a pooled empirical peak
+probability (including injected peaks), with global candidate selection
+and the existing coincidence routine. They are not new acceptance criteria
+or a calibrated noise-only significance. Other integration tests report
+only quantities relevant to the test (e.g. noise-only CR mean/std or
+fraction of selected peaks). The PN track tests are not strain injections.
+
+The numerical amplitude A0 in these synthetic SFT tests is in synthetic
+waveform units, not calibrated detector strain h0. Noise is independent
+complex Gaussian with mean squared magnitude 1 per SFT bin, unless the
+test explicitly uses noise-free tracks or exponential power.
 
 The tests use seeded random inputs, small arrays, analytic references and the
 installed package. No detector data downloads or ephemeris files are needed.
@@ -61,23 +90,8 @@ internal sign flip in the Hough transform and its statistics remains.
 For non-grid-aligned upper frequency bounds, the nonuniform map now follows
 the inclusive aligned grid used by the statistics functions.
 
-## Remaining known failures
+## Scope and limitations
 
-Strict xfail remains for the following unresolved behaviors, outside the
-six fixes: odd-length Bartlett/Hanning windows; nonuniform n=1 logarithmic
-GFH recovery; import-time side effects of the example injection runners;
-the proposed spin-down interpretation of the reference-epoch helper;
-single-peak scalar squeezing and spectrogram axis order; and nonpositive
-time to merger in the PN simulator.
-
-An unexpected pass is a failure, so fixed issues cannot silently remain
-marked. For debugging, use e.g.:
-
-```bash
-python -m pytest tests/test_gfh.py -k nonuniform_exponential --runxfail -vv
-```
-
-Fix each remaining behavior separately and remove its relevant xfail marker.
-The regression suite does not establish real-data detector-strain or CR
-calibration; full-run injection and real data tests remain important.
-No release version or publishing workflow has been changed.
+All previously marked expected failures were resolved. The regression suite
+does not establish real-data detector-strain or CR calibration; full-run
+injection and real-data tests remain important.
