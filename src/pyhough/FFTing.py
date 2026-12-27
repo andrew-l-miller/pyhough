@@ -245,7 +245,7 @@ def USE_reestimate_pow_spec(new_sft, df, normd, normw,
 use_reestimate_pow_spec = USE_reestimate_pow_spec
 
 
-def running_median_asd(sft, normd=1/np.sqrt(2.), normw=1., window=21):
+def running_median_asd(sft, normd=2.0**(-0.5), normw=1., window=21):
     """Running-median ASD in the existing PyHough normalization convention."""
     return np.sqrt(medfilt(np.abs(sft)**2, kernel_size=window) / np.log(2)) * normd * normw * np.sqrt(2.)
 
