@@ -95,3 +95,44 @@ the inclusive aligned grid used by the statistics functions.
 All previously marked expected failures were resolved. The regression suite
 does not establish real-data detector-strain or CR calibration; full-run
 injection and real-data tests remain important.
+
+
+## External MATLAB/PyHough BinaryGFH-v2 equivalence
+
+Keep real-data MAT fixtures outside Git. The standalone script runs against
+the same corrected PBH search's MATLAB peakmap (H_pm), Hough map (H_hm),
+and optionally master SFDB reference exports:
+
+```bash
+python tests/compare_matlab_reference.py H_pm.mat H_hm.mat \
+    --sfdb-reference SFDB_reference.mat
+```
+
+Add one --sfdb-reference per master, and --require-full-sfdb when all masters
+are available. A partial run reports its coverage and checks downstream
+stages using the supplied MATLAB peakmap. A full run passes the independently
+rebuilt peakmap to PyHough's GFH and candidate selection. Science flags are
+shared inputs, not an independent test of data-quality vetoes.
+
+Each SFDB reference MAT file must contain master_sft, master_piahead,
+ref_sft, ref_sps, ref_headers, TFFT, freq_band and icwhite; the reference
+short FFTs and ASDs must be from before band extraction or injection.
+This regression uses MATLAB method A (AR), 50% overlap, positive peak
+threshold (default 2.5), and one-sided band-edge maxima. It checks the
+sqrt(2) FFT normalization convention explicitly. It is not a strain-injection
+amplitude or multi-detector science-veto validation.
+
+For opt-in pytest integration:
+
+```bash
+PYHOUGH_MATLAB_PM=/path/H_pm.mat PYHOUGH_MATLAB_HM=/path/H_hm.mat \
+PYHOUGH_MATLAB_SFDB=/path/SFDB_reference.mat \
+python -m pytest -q -s tests/test_matlab_reference_files.py
+```
+
+Use the OS path separator between multiple SFDB reference paths (colon on
+macOS/Linux), and PYHOUGH_MATLAB_REQUIRE_FULL=1 to require full coverage.
+Without environment variables the test is skipped, so normal CI is unchanged.
+A strict mismatch returns a nonzero exit code; diagnostics never suppress
+failures. Actual eligible FFT frequencies are used for the background rather
+than the nominal template-grid samples.
