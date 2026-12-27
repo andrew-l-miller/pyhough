@@ -1,8 +1,10 @@
 import numpy as np
-import pyfstat
 import matplotlib.pyplot as plt
 
 def get_detector_velocities(data):
+    """Legacy PyFstat SFT helper (PyFstat must be installed separately)."""
+    import pyfstat
+
     states = pyfstat.DetectorStates().get_multi_detector_states_from_sfts(data.sftfilepath, central_frequency=data.F0, time_offset=0)
     ts = np.array([data.tGPS.gpsSeconds for data in states.data[0].data])
     velocities = np.vstack([data.vDetector for data in states.data[0].data]).T

@@ -8,7 +8,7 @@ from create_sfdbs.convert_sciseg_file import load_sciseg_file,time_in_science
 
 
 from pyhough.provider_injections import InjContext,provider_cw,provider_sinusoid,provider_sinusoid_drift
-from pyhough.inject import Source,ligoh,ligol,phase_from_frequency,inject_sig_into_sft,random_cosiota,random_psi,random_sky_deg,sidereal_lf_series,get_detector_velocities
+from pyhough.inject import Source,ligoh,ligol,phase_from_frequency,inject_sig_into_sft,random_cosiota,random_psi,random_sky_deg,sidereal_lf_series,read_sfdb_velocities
 from pyhough.FFTing import test_exp_dist, calc_dsfact, get_sft_sps_and_f_inds,get_downsampled_times_samps
 from pyhough.time_conversions import gps2mjd,gmst
 
@@ -38,7 +38,6 @@ maxf = minf + 1
 
 allt0s = []
 spec_rows = []   # list of 1D arrays (each is eq_power or band-cut)
-all_vsss = []   # will become (3, N)
 all_psss = []
 fft_index = 0
 inj_flag = True
@@ -71,6 +70,8 @@ sid2 = np.real(sidereal_lf_series(position[0], position[1], 0.0, 45.0, ant, nsid
 SD = 86164.09053083288 #sidereal day
 
 
+vs = read_sfdb_velocities([sfdb_file]) if cw else None
+
 with open(sfdb_file, "rb") as f:
     while True:
         sfdb_head, _, sps, sft = sfdb_read_an_FFT(f)
@@ -88,8 +89,6 @@ with open(sfdb_file, "rb") as f:
             freqs = np.arange(nsam) * df
             times = np.arange(nsam) * dt * 2 ## times 2 b/c simulating complex signal --> f_nyg = f_samp
             norm_factor = sfdb_head.normd * sfdb_head.normw * np.sqrt(2)
-            all_t0s_in_sfdb = np.arange(max_num_ffts)*tfft/2+t0
-            vs = get_detector_velocities(all_t0s_in_sfdb,tfft,ifo)
  
             ctx = InjContext(vs=vs,sid1=sid1,sid2=sid2,source=sour)
             k1, k2, fr1, fr2, *_ = get_sft_sps_and_f_inds(minf, maxf, nsam, df, red, dsfact=1.0)
@@ -178,7 +177,6 @@ plt.ylim(1205.3,1205.7)
 
 Nts = len(allt0s)
 vec_n = pm.astro2rect(position,1)
-vs = get_detector_velocities(allt0s,tfft,ifo)
 if cw: ## covers boson-cloud and neutron-star CWs
     freqs_new=pm.remove_doppler_from_peakmap(pm_times,pm_freqs,index,vec_n,vs.T,Nts)
 else: ## covers dark-matter sinusoid signal, when fdot = 0

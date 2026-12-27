@@ -10,7 +10,7 @@ from create_sfdbs.convert_sciseg_file import load_sciseg_file,time_in_science
 
 
 from pyhough.provider_injections import InjContext,provider_cw,provider_sinusoid,provider_sinusoid_drift
-from pyhough.inject import Source,ligoh,ligol,phase_from_frequency,inject_sig_into_sft,random_cosiota,random_psi,random_sky_deg,sidereal_lf_series,get_detector_velocities
+from pyhough.inject import Source,ligoh,ligol,phase_from_frequency,inject_sig_into_sft,random_cosiota,random_psi,random_sky_deg,sidereal_lf_series,read_sfdb_velocities
 from pyhough.FFTing import test_exp_dist, calc_dsfact, get_sft_sps_and_f_inds,get_downsampled_times_samps,sub_whitenoise
 from pyhough.time_conversions import gps2mjd,gmst
 import argparse
@@ -247,7 +247,6 @@ def run_cw_injection(args,inj_provider = None):
 
     allt0s = []
     spec_rows = []   # list of 1D arrays (each is eq_power or band-cut)
-    all_vsss = []   # will become (3, N)
     all_psss = []
     fft_index = 0
     downsamp = args.downsamp
@@ -317,6 +316,11 @@ def run_cw_injection(args,inj_provider = None):
         print("no sidereal modulation or sour structure simulated")
 
 
+    provider_type = getattr(inj_provider, "provider_type", None)
+    needs_velocity = (args.doppler_correct or provider_type == "cw"
+                      or (inj_provider is not None and provider_type is None))
+    vs = read_sfdb_velocities(sfdb_files) if needs_velocity else None
+
     for sfdb_file in sfdb_files:
         print(f"Processing {sfdb_file}")
         with open(sfdb_file, "rb") as f:
@@ -336,8 +340,6 @@ def run_cw_injection(args,inj_provider = None):
                     freqs = np.arange(nsam) * df
                     times = np.arange(nsam) * dt * 2 ## times 2 b/c simulating complex signal --> f_nyg = f_samp
                     norm_factor = sfdb_head.normd * sfdb_head.normw * np.sqrt(2)
-                    all_t0s_in_sfdb = np.arange(max_num_ffts)*tfft/2+t0
-                    vs = get_detector_velocities(all_t0s_in_sfdb,tfft,args.ifo)
         
                     if inj_provider is not None:
                         ctx = InjContext(vs=vs,sid1=sid1,sid2=sid2,source=sour)
@@ -431,7 +433,6 @@ def run_cw_injection(args,inj_provider = None):
 
     Nts = len(allt0s)
     vec_n = pm.astro2rect(position,1)
-    vs = get_detector_velocities(allt0s,tfft,args.ifo)
     if args.doppler_correct: ## covers boson-cloud and neutron-star CWs
         freqs_new=pm.remove_doppler_from_peakmap(pm_times,pm_freqs,index,vec_n,vs.T,Nts)
     else: ## covers dark-matter sinusoid signal, when fdot = 0

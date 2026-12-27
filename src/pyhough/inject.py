@@ -1,5 +1,4 @@
 import numpy as np
-import pyfstat
 from dataclasses import dataclass
 from typing import Callable, Tuple
 
@@ -279,8 +278,8 @@ def random_psi():
 
 
 def get_detector_velocities(gps_time_arr,tfft,ifo):
-
-
+    """Legacy SFT/timestamp helper; requires the optional PyFstat package."""
+    import pyfstat
 
     mds = pyfstat.DetectorStates().get_multi_detector_states(
         timestamps=gps_time_arr,
@@ -299,3 +298,30 @@ def get_detector_velocities(gps_time_arr,tfft,ifo):
     return vs
 
 
+
+
+def sfdb_detector_velocity(header):
+    """Return the SFDB midpoint velocity in equatorial coordinates, in units of c."""
+    v = np.array([header.vx_eq, header.vy_eq, header.vz_eq], dtype=float)
+    speed = np.linalg.norm(v)
+    if not np.all(np.isfinite(v)) or not 5e-5 < speed < 2e-4:
+        raise ValueError(
+            f"Invalid SFDB detector velocity at GPS {header.gps_sec}: {v}. "
+            "Check the DE405 ephemeris and regenerate or repair the SFDB."
+        )
+    return v
+
+
+def read_sfdb_velocities(sfdb_files):
+    """Read velocities in exactly the same block order as the SFDB data."""
+    from create_sfdbs.read_sfdb import sfdb_read_an_FFT
+
+    velocities = []
+    for path in sfdb_files:
+        with open(path, "rb") as f:
+            while True:
+                header, _, _, _ = sfdb_read_an_FFT(f, want_sft=False)
+                if header == 0:
+                    break
+                velocities.append(sfdb_detector_velocity(header))
+    return np.asarray(velocities, dtype=float).reshape(-1, 3)
