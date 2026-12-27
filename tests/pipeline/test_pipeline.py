@@ -1,5 +1,6 @@
 """Search-level tests using SFDB09 files, Gaussian strain noise and real pyhough routines."""
 import os
+import json
 import struct
 from pathlib import Path
 
@@ -69,7 +70,7 @@ def local_template():
     return GPS, None, "synthetic (no readable local SFDB)"
 
 
-def write_sfdb(path, gps, tbase, duration, local_sps, seed):
+def write_sfdb(path, gps, tbase, duration, local_sps, seed, psd_method="median"):
     """Write the little-endian format read by gwosc-cw sfdb_read_an_FFT."""
     rng = np.random.default_rng(seed)
     nfft = int(tbase * FS)
@@ -100,7 +101,8 @@ def write_sfdb(path, gps, tbase, duration, local_sps, seed):
                 noise *= shape
                 sps = ASD * shape
             else:
-                sps = FFTing.USE_reestimate_pow_spec(noise, df, normd, normw)
+                sps = (FFTing.USE_reestimate_pow_spec(noise, df, normd, normw)
+                       if psd_method == "ar" else FFTing.running_median_asd(noise, normd, normw))
             stamp = int(gps + i*tbase/2)
             pack("diiidii", 1., 1, stamp, 0, tbase, 0, ns)
             pack("iiffdii", 1, 0, 0., 0., float(time_conversions.gps2mjd(stamp)), i+1, 0)
@@ -110,7 +112,7 @@ def write_sfdb(path, gps, tbase, duration, local_sps, seed):
             np.array([ASD], dtype="<f4").tofile(out)  # tps (red=1)
             np.asarray(sps, dtype="<f4").tofile(out)
             np.asarray(noise, dtype="<c8").tofile(out)
-    return path, "local AR SPS shape" if shape is not None else "synthetic MATLAB AR SPS"
+    return path, "local AR SPS shape" if shape is not None else "synthetic running median SPS"
 
 
 @pytest.fixture(scope="module")
@@ -131,7 +133,7 @@ def records(path):
             yield h, sps, sft
 
 
-def transient_spectrogram(path, tfft, duration, band, source=None, seed=101, white_noise=False):
+def transient_spectrogram(path, tfft, duration, band, source=None, seed=101, white_noise=False, psd_method="median"):
     # Use the actual shortened-FFT pipeline (running median by default).
     # Optional white_noise reproduces the production replacement mode.
     # Gaps are preserved by change_FFT_length.
@@ -146,7 +148,7 @@ def transient_spectrogram(path, tfft, duration, band, source=None, seed=101, whi
                 break
             ts, freqs, _, _, power = FFTing.change_FFT_length(
                 sft, h, tfft, *band, inj_provider=source, num_orig_FFT=i,
-                band=True, white_noise=white_noise, psd_method="ar",
+                band=True, white_noise=white_noise, psd_method=psd_method,
             )
             times.extend(ts)
             cols.append(power)
@@ -258,7 +260,7 @@ def gfh_recovery(request, data, tfft, duration, n, k, f0, gridk, h0, title, mc=N
     return (rec_f,rec_k,counts[ik,ix],best[15],best[16],best[5],dist)
 
 
-def fh_search(data, duration, vs=None, tfft=CW_TFFT, grid=None):
+def fh_search(data, duration, vs=None, tfft=CW_TFFT, grid=None, diagnostics=None):
     ts,fr,_ = data
     pt,pf,_,index,p0 = peaks(data)
     if vs is not None:
@@ -275,6 +277,8 @@ def fh_search(data, duration, vs=None, tfft=CW_TFFT, grid=None):
     interior = (fs > fr[0]+1.) & (fs < fr[-1]-1.)
     mu,sd = p0.sum(), np.sqrt(np.sum(p0*(1-p0)))
     cr = (counts-mu)/sd
+    if diagnostics is not None:
+        diagnostics.update(mu=float(mu), sigma=float(sd))
     return cr,counts,fs,grid,interior
 
 
@@ -293,13 +297,13 @@ def distribution(values, kind):
     return mean,std,ks
 
 
-@pytest.mark.parametrize("mode",["short AR","stored CW","white replacement"])
+@pytest.mark.parametrize("mode",["short median","stored CW","white replacement"])
 def test_spectrogram_noise_exponential(mode,noise_data,sfdbs,request):
     short,_,origin,psd_mode = sfdbs
     if mode == "white replacement":
         data = transient_spectrogram(short,4.,2000.,(100.,150.),white_noise=True)
     else:
-        data = noise_data[0 if mode == "short AR" else 1]
+        data = noise_data[0 if mode == "short median" else 1]
     mean,std,ks = distribution(data[2],"expon")
     note(request,mode,f"{origin} | Gaussian data | ASD={ASD:.2e} strain/sqrt(Hz)",
          f"Power mean={mean:.3f}, std={std:.3f}, KS distance={ks:.3f} (Exp(1))")
@@ -334,7 +338,7 @@ def test_neutron_star_gfh(n,sfdbs,antenna,request):
     neutron_star_search(n,sfdbs[0],antenna,request)
 
 
-def neutron_star_search(n,short,antenna,request):
+def neutron_star_search(n,short,antenna,request,psd_method="median"):
     f0,fdot,h0=130.13,-.006,1.6e-23
     if n in (1.,5.):
         h0 *= 2.
@@ -345,7 +349,7 @@ def neutron_star_search(n,short,antenna,request):
     dk=(1/tfft)/(duration*150.**n)
     gridk=np.arange(.003/130.**n,.009/130.**n+dk,dk)
     p=bound(providers.provider_power_law(f0,n,h0,k=k),antenna)
-    data=transient_spectrogram(short,tfft,duration,(100.,150.),p)
+    data=transient_spectrogram(short,tfft,duration,(100.,150.),p,psd_method=psd_method)
     return gfh_recovery(request,data,tfft,duration,n,k,f0,gridk,h0,"Neutron-star GFH")
 
 
@@ -381,7 +385,7 @@ def live_records(paths):
             yield path, gps, h, sft
 
 
-def binary_data(paths, source, duration, tfft):
+def binary_data(paths, source, duration, tfft, psd_method="median"):
     # One 1024 s record gives 512 s of usable central data. The production
     # routine evaluates the whole block, so gate the provider before merger.
     state = np.random.get_state()
@@ -405,7 +409,7 @@ def binary_data(paths, source, duration, tfft):
             master[0] = master[0].real
             ts, fr, _, _, power = FFTing.change_fft_length_longpsd(
                 master, h, tfft, 64., 160., inj_provider=providers.Injection(gated, source.ctx),
-                num_orig_FFT=0, band=True, white_noise=False)
+                num_orig_FFT=0, band=True, white_noise=False, mode=psd_method)
             ts = np.asarray(ts) + h.gps_nsec * 1.e-9
             keep = (ts < start+duration) & (ts > (times[-1] if times else -np.inf))
             times.extend(ts[keep])
@@ -450,7 +454,7 @@ def native_cw(paths, antenna, request, mode):
             velocities.append(v)
             ctx = providers.InjContext(SOURCE,*antenna,np.asarray([v]))
             noise,sps = FFTing.sub_whitenoise(len(fr),h.normd,h.normw,AMP_NOISE)
-            sps = FFTing.USE_reestimate_pow_spec(noise,df,h.normd,h.normw)
+            sps = FFTing.running_median_asd(noise,h.normd,h.normw)
             ds,norm = FFTing.calc_dsfact(h.tsamplu,lo*df,hi*df)
             dt,ns = FFTing.get_downsampled_times_samps(h.tsamplu,h.nsamples,ds,noise)
             assert ns == len(fr) and np.isclose(dt*ns,tfft)
@@ -476,7 +480,7 @@ def native_cw(paths, antenna, request, mode):
 
 
 def selected_fh(counts, cr, info, truth_f, truth_fdot):
-    """Select on raw FH counts with MATLAB robust CR, then check coincidence."""
+    """Select FH candidate locations, then assess recovery using standard CR."""
     f, sd = info["gridx"], info["gridk"]
     mask = (f>=info["minf"]) & (f<=info["maxf"])
     total = int(mask.sum()*len(sd))
@@ -486,8 +490,8 @@ def selected_fh(counts, cr, info, truth_f, truth_fdot):
     info["candidate_report"] = (f"GRID {mask.sum()} x {len(sd)} = {total} pixels | "
         f"primary quota={quota} | selected={c.shape[1]} ({100*c.shape[1]/total:.3f}%)")
     assert c.shape[1], "No selected FH candidates"
-    # Convert to the 17-row schema used by coin_inj_cand; rows 15/16
-    # carry the local median and robust sigma from hfdf_peak.
+    # Keep the existing candidate geometry; use standard CR for recovery.
+    # Rows 15/16 retain follow-up diagnostics only.
     candidates = np.zeros((17,c.shape[1]))
     candidates[:6] = c[:6]
     candidates[6] = 0
@@ -499,7 +503,10 @@ def selected_fh(counts, cr, info, truth_f, truth_fdot):
     candidates[14] = c[3]
     candidates[15] = meta["robmed"][check["candidate_block"]]
     candidates[16] = meta["robstd"][check["candidate_block"]]
-    significant = np.isfinite(c[5]) & (c[5] > CR_MIN)
+    ix = np.searchsorted(f, c[0])
+    ik = np.searchsorted(sd, c[3])
+    candidates[5] = cr[ik, ix]
+    significant = np.isfinite(candidates[5]) & (candidates[5] > CR_MIN)
     if np.any(significant):
         found,best,dist,_,_ = cand_sel.coin_inj_cand(
             candidates[:,significant],truth_f,truth_fdot,coin_dist=DIST_MAX)
@@ -514,18 +521,19 @@ def selected_fh(counts, cr, info, truth_f, truth_fdot):
                                         (c[3]-truth_fdot)/candidates[7]))
     near = c[:,nearest_index]
     if not found:
-        # A selected signal-like pixel might fail the robust CR cut.
+        # A selected signal-like pixel might fail the standard CR cut.
         nearest_dist = np.hypot((near[0]-truth_f)/info["df"],
                                 (near[3]-truth_fdot)/candidates[7,nearest_index])
         i0,j0 = np.argmin(abs(f-near[0])),np.argmin(abs(sd-near[3]))
         info["candidate_report"] += (
-            f" | nearest selected: {nearest_dist:.2f} bins, robust CR={near[5]:.2f}, "
+            f" | nearest selected: {nearest_dist:.2f} bins, follow-up CR={near[5]:.2f}, "
             f"analytical CR={cr[j0,i0]:.2f}")
     return found,best,dist
 
 
 def fh_recovery(request,data,duration,tfft,f0,fdot,h0,vs,title,description):
-    cr,counts,fs,grid,interior = fh_search(data,duration,vs,tfft)
+    background = {}
+    cr,counts,fs,grid,interior = fh_search(data,duration,vs,tfft,diagnostics=background)
     expected = f0+fdot*duration/2
     job = dict(n=0, gridx=fs, gridk=grid, dx=1/tfft, df=1/tfft,
                minf=fs[interior].min(), maxf=fs[interior].max(),
@@ -534,9 +542,12 @@ def fh_recovery(request,data,duration,tfft,f0,fdot,h0,vs,title,description):
     note(request,title,description,
          f"INJECT  h0={h0:.2e}, TFFT={tfft:g} s, f_ref={expected:.7f} Hz, fdot={fdot:.5e} Hz/s",
          f"{'RECOVER' if found else 'MISS   '} f_ref={best[13]:.7f} Hz, fdot={best[3]:.5e} Hz/s",
-         f"CR={best[5]:.2f} (robust) | distance={dist:.2f} bins",
-         f"Analytical CR={job['analytic_cr']:.2f}", job["candidate_report"])
+         f"CR={best[5]:.2f} (standard) | distance={dist:.2f} bins",
+         f"Count={best[4]:g} | noise mu={background['mu']:.6g}, sigma={background['sigma']:.6g}",
+         job["candidate_report"])
     assert found and dist <= DIST_MAX
+    np.testing.assert_allclose(best[5], (best[4]-background["mu"])/background["sigma"])
+    best[15], best[16] = background["mu"], background["sigma"]
     return best
 
 
@@ -550,7 +561,7 @@ def test_binary_gfh(pn,tmp_path,antenna,request):
     binary_search(paths,mode,pn,antenna,request)
 
 
-def binary_search(paths,mode,pn,antenna,request):
+def binary_search(paths,mode,pn,antenna,request,psd_method="median"):
     mc,n,f0,h0=.09,11/3,71.,4.8e-23
     k=float(physics.calc_k(mc))
     duration,tfft=314.,.5
@@ -575,9 +586,9 @@ def binary_search(paths,mode,pn,antenna,request):
         p = bound(providers.provider_cbc(m,m,tc,h0),antenna)
     else:
         p = bound(providers.provider_power_law(f0,n,h0,mc=mc),antenna)
-    data,first,native = binary_data(paths,p,duration,tfft)
+    data,first,native = binary_data(paths,p,duration,tfft,psd_method)
     note(request,"PBH SFDB",f"{mode} | {first} | {native:g} s -> {tfft:g} s | "
-         f"{len(data[0])} short FFTs | Gaussian master, 4 s AR long PSD")
+         f"{len(data[0])} short FFTs | Gaussian master, 4 s {psd_method} long PSD")
     return gfh_recovery(request,data,tfft,duration,n,k,f0,gridk,h0,
                  "3.5PN -> Newtonian GFH" if pn else "Newtonian GFH",mc,expected_f)
 
@@ -623,7 +634,7 @@ def test_heterodyne_fh(tmp_path,antenna,request):
         injected = inject.inject_into_sft(t,f,amp*response,sft,1.)
         short = np.fft.fft(np.fft.ifft(injected).reshape(2,-1),axis=1)
         short_noise = np.fft.fft(np.fft.ifft(sft).reshape(2,-1),axis=1)
-        raw.append(np.array([abs(z)**2/FFTing.USE_reestimate_pow_spec(q,.25,1/np.sqrt(2.),1.)**2
+        raw.append(np.array([abs(z)**2/FFTing.running_median_asd(q)**2
                              for z,q in zip(short,short_noise)]))
         corrected = FFTing.heterodyne_from_sft(
             injected,source,dt,time_conversions.gps2mjd(h.gps_sec),
@@ -634,7 +645,7 @@ def test_heterodyne_fh(tmp_path,antenna,request):
         fr = np.arange(len(sft))/long_tfft
         band = (fr>=137.) & (fr<=143.)
         power = abs(corrected[band])**2
-        cols.append(power/FFTing.USE_reestimate_pow_spec(corrected_noise,1/long_tfft,1/np.sqrt(2.),1.)[band]**2)
+        cols.append(power/FFTing.running_median_asd(corrected_noise)[band]**2)
         ts.append(h.gps_sec)
     # Non-overlapping 4 s spectra from the same data. Use the full run
     # for the pre-correction FH search instead of two raw maxima.
@@ -652,7 +663,9 @@ def test_heterodyne_fh(tmp_path,antenna,request):
     note(request,"Before heterodyning",
          f"INJECT  h0={h0:.2e}, fdot={fdot:.5e} Hz/s | TFFT=4 s",
          f"{'RECOVER' if ok else 'MISS'}: selected fdot={pre[3]:.5e} Hz/s | CR={pre[5]:.2f} | distance={d:.2f} bins",
-         f"Analytical CR={job['analytic_cr']:.2f}", job["candidate_report"])
+         f"Analytical CR={job['analytic_cr']:.2f}",
+         f"Count={pre[4]:g} | robust median={pre[15]:.6g}, sigma={pre[16]:.6g}",
+         job["candidate_report"])
     data = np.asarray(ts),fr[band],np.column_stack(cols)
     best = fh_recovery(request,data,CW_DUR,long_tfft,f0,0.,h0,None,"Heterodyne FH",
                        f"Raw fdot={fdot:g} Hz/s | 4 s -> 8 s | expected residual fdot=0")
@@ -660,59 +673,60 @@ def test_heterodyne_fh(tmp_path,antenna,request):
     assert abs(best[3]) <= 1/(long_tfft*CW_DUR)
 
 
-# Fixed reference measurements from the MATLAB AR / 2D pipeline. Never
-# regenerate from the code under test. Inputs are independent of local data.
+# Fixed-seed median references are explicitly recorded to a separate file.
+# Normal tests never update the baseline or accept missing reference values.
+REFERENCE_FILE = Path(__file__).with_name("median_references.json")
+
+
+def check_median_reference(key, actual, fields, request):
+    actual = dict(zip(fields, map(float, actual)))
+    assert all(np.isfinite(list(actual.values())))
+    output = os.environ.get("PYHOUGH_RECORD_MEDIAN")
+    if output:
+        path = Path(output)
+        assert path.resolve() != REFERENCE_FILE.resolve(), "Record to a review file first"
+        records = json.loads(path.read_text()) if path.exists() else {}
+        records[key] = actual
+        path.write_text(json.dumps(records, indent=2, sort_keys=True)+"\n")
+        note(request, "Median reference proposal " + key, str(actual))
+        pytest.skip("Reference recorded for review; not a regression pass")
+    assert REFERENCE_FILE.exists(), "Missing reviewed median_references.json; see pipeline README"
+    expected = json.loads(REFERENCE_FILE.read_text())[key]
+    assert set(actual) == set(expected)
+    for field in fields:
+        if field == "count":
+            assert actual[field] == expected[field]
+        else:
+            np.testing.assert_allclose(actual[field], expected[field], rtol=1e-8, atol=0.,
+                                       err_msg=f"{key}: {field}")
+
+
 @pytest.fixture(scope="module")
 def regression_sfdbs(tmp_path_factory):
     root = tmp_path_factory.mktemp("reference_sfdb")
-    short,_ = write_sfdb(root/"ns.SFDB09",1368979913,8.,2000.,None,42)
-    binary,_ = write_sfdb(root/"pbh.SFDB09",1370000000,1024.,314.,None,42)
+    short,_ = write_sfdb(root/"ns.SFDB09",1368979913,8.,2000.,None,42,psd_method="median")
+    binary,_ = write_sfdb(root/"pbh.SFDB09",1370000000,1024.,314.,None,42,psd_method="median")
     return short,binary
 
 
-@pytest.mark.parametrize("model,expected", [
-    # f_ref, k, count, mu, sigma, CR, coincidence distance
-    ("n1", (124.,4.724358974358977e-5,292,61.0606060606,7.5548229267,30.5684721110,1.7296423325)),
-    ("n3", (124.75,2.7729058143259365e-9,130,59.5303030303,7.4653281492,9.4395980406,1.6457786169)),
-    ("n5", (124.75,1.6310324905184245e-13,348,61.5555555556,7.5849876432,37.7646553850,1.4049250901)),
-    ("n7", (125.,9.536362141984228e-18,168,60.0151515152,7.4976053042,14.4025784372,.6109082903)),
-    ("0PN", (86.,1.0786722017068084e-8,223,137.0652173913,11.1070363774,7.7369677823,.8211623721)),
-    ("3.5PN", (86.,1.0786722017068084e-8,198,135.6521739130,11.0536156827,5.6404915710,.8765351310)),
-], ids=["n1","n3","n5","n7","0PN","3.5PN"])
-def test_gfh_numerical_regression(model,expected,regression_sfdbs,antenna,request):
+@pytest.mark.parametrize("model", ["n1","n3","n5","n7","0PN","3.5PN"])
+def test_gfh_numerical_regression(model,regression_sfdbs,antenna,request):
     short,binary = regression_sfdbs
     if model.startswith("n"):
-        actual = neutron_star_search(float(model[1:]),short,antenna,request)
+        actual = neutron_star_search(float(model[1:]),short,antenna,request,psd_method="median")
     else:
-        actual = binary_search([binary],"fixed synthetic",model=="3.5PN",antenna,request)
-    fields = ("frequency","k","count","mu","sigma","CR","distance")
-    note(request,"Fixed reference "+model,
-         f"Count {actual[2]:g} (expected {expected[2]}) | CR {actual[5]:.6f} "
-         f"(expected {expected[5]:.6f})")
-    for field,got,ref in zip(fields,actual,expected):
-        if field == "count":
-            assert got == ref, f"{model} count changed from {ref} to {got}"
-        else:
-            np.testing.assert_allclose(got,ref,rtol=1e-8,atol=0.,
-                                       err_msg=f"{model} {field} changed")
+        actual = binary_search([binary],"fixed synthetic",model=="3.5PN",antenna,request,psd_method="median")
+    check_median_reference(model, actual, ("frequency","k","count","mu","sigma","CR","distance"), request)
 
 
 @pytest.fixture(scope="module")
 def fixed_cw_file(tmp_path_factory):
     root = tmp_path_factory.mktemp("reference_cw")
-    return write_sfdb(root/"cw.SFDB09",1370000000,64.,8192.,None,43)[0]
+    return write_sfdb(root/"cw.SFDB09",1370000000,64.,8192.,None,43,psd_method="median")[0]
 
 
-@pytest.mark.parametrize("kind,expected", [
-    # f_ref, fdot, count, robust CR, local median and local robust sigma
-    ("mono",(140.,-1.9073486328125e-6,119,13.4056875,39.5,5.930318754633062)),
-    ("fdot",(139.953125,-1.1444091796875e-5,101,12.526428571428571,36.,5.189028910303929)),
-],ids=["mono","fdot"])
-def test_fh_numerical_regression(kind,expected,fixed_cw_file,antenna,request):
+@pytest.mark.parametrize("kind", ["mono","fdot"])
+def test_fh_numerical_regression(kind,fixed_cw_file,antenna,request):
     best = cw_search(kind,fixed_cw_file,antenna,request)
-    actual = best[[0,3,4,5,15,16]]
-    note(request,"Fixed reference "+kind,
-         f"Count {actual[2]:g} (expected {expected[2]}) | CR {actual[3]:.7f} "
-         f"(expected {expected[3]:.7f})")
-    assert actual[2] == expected[2]
-    np.testing.assert_allclose(actual,expected,rtol=1e-8,atol=0.)
+    check_median_reference(kind, best[[0,3,4,5,15,16]],
+                           ("frequency","fdot","count","CR","mu","sigma"), request)

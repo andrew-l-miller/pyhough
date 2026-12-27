@@ -5,6 +5,8 @@ import os
 import numpy as np
 import pytest
 
+from scientific_summary import summary_calibration, write_summary
+
 os.environ.setdefault("MPLBACKEND", "Agg")
 
 
@@ -61,6 +63,7 @@ def scientific_report(request):
 
 
 def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    write_summary(terminalreporter, exitstatus, config)
     if not config.getoption("--scientific-report"):
         return
     terminalreporter.write_sep("=", "Scientific diagnostics")

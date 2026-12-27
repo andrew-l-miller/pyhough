@@ -245,6 +245,11 @@ def USE_reestimate_pow_spec(new_sft, df, normd, normw,
 use_reestimate_pow_spec = USE_reestimate_pow_spec
 
 
+def running_median_asd(sft, normd=1/np.sqrt(2.), normw=1., window=21):
+    """Running-median ASD in the existing PyHough normalization convention."""
+    return np.sqrt(medfilt(np.abs(sft)**2, kernel_size=window) / np.log(2)) * normd * normw * np.sqrt(2.)
+
+
 def _long_psd(strains, dt, nfft, win, L, K, mode):
     """Projected noise powers in the internal sqrt(2)*FFT convention."""
     M = int(round(L/dt))
@@ -257,7 +262,12 @@ def _long_psd(strains, dt, nfft, win, L, K, mode):
         if not np.all(np.isfinite(y)) or not np.any(y):
             continue
         z = np.fft.fft(y*wl)[:M//2]
-        p = USE_reestimate_pow_spec(z, 1./L, 1/np.sqrt(2.), 1.)**2 if mode == "ar" else abs(z)**2
+        if mode == "ar":
+            p = USE_reestimate_pow_spec(z, 1./L, 1/np.sqrt(2.), 1.)**2
+        elif mode == "median":
+            p = running_median_asd(z)**2
+        else:
+            p = abs(z)**2
         starts.append(b)
         powers.append(p)
     starts, powers = np.asarray(starts), np.asarray(powers)
@@ -290,15 +300,15 @@ def _long_psd(strains, dt, nfft, win, L, K, mode):
 
 
 def change_fft_length_longpsd(sft, sfdb_head, TFFT, minf, maxf,
-                              L=4., K=8, mode="ar", **kwargs):
+                              L=4., K=8, mode="median", **kwargs):
     """Shorten FFTs with nearest disjoint long PSD blocks (MATLAB port).
 
     Return the same tuple and SPS units as change_FFT_length. Use a Gaussian
     master FFT and white_noise=False for a white-noise control. As in MATLAB,
     white_noise=True and TFFT other than 0.5 or 1 s bypass long PSD estimation.
     """
-    if mode not in ("ar", "raw"):
-        raise ValueError("mode must be ar or raw")
+    if mode not in ("median", "ar", "raw"):
+        raise ValueError("mode must be median, ar or raw")
     if kwargs.get("white_noise", False) or TFFT not in (.5, 1.):
         return change_FFT_length(sft, sfdb_head, TFFT, minf, maxf, **kwargs)
     if L not in (2., 3., 4.):
@@ -394,7 +404,7 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
         elif psd_method == "ar":
             full_sps = USE_reestimate_pow_spec(full_sft, df, 1/np.sqrt(2.), 1.)
         elif psd_method == "median":
-            full_sps = np.sqrt(medfilt(np.abs(full_sft)**2, kernel_size=21) / np.log(2))
+            full_sps = running_median_asd(full_sft)
         else:
             raise ValueError("psd_method must be median or ar")
 

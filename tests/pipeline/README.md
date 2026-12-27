@@ -18,7 +18,7 @@ An absent default input uses a temporary SFDB. Set PYHOUGH_SFDB_DIR=synthetic
 to force this behavior. Zero records are skipped and GPS gaps retained.
 
 PBH replaces each live master FFT once with Gaussian noise, then uses
-change_fft_length_longpsd with white_noise=False, 4 s disjoint AR spectra,
+change_fft_length_longpsd with white_noise=False, 4 s disjoint running-median spectra,
 and the nearest eight reference blocks. The original SFDB is read-only.
 It keeps 314 s of 0.5 s FFTs and gates the waveform before evaluating any
 unused FFT past the end of the search. CW uses the native TFFT and df, the
@@ -38,14 +38,12 @@ the tests write real-format temporary SFDB09 files using Gaussian strain Fourier
 coefficients, the sub_whitenoise normalization, and a fixed nominal one-sided
 ASD sqrt(2)*7.94e-24 strain/sqrt(Hz). If a suitable local SPS covers the search
 band, the CW fixture uses its spectral shape scaled to the fixed ASD; otherwise
-it estimates a stored SPS with FFTing.USE_reestimate_pow_spec, translated from
-the supplied MATLAB function, including the veto and restart rules.
-Synthetic data use a fixed GPS epoch unless a local header is available.
+it estimates a stored SPS using the running median (21 bins, divided by ln(2)
+in power). Synthetic data use a fixed GPS epoch unless a local header is available.
 
-The short FFT tests actually reconstruct strains from the stored FFTs,
-call `FFTing.change_FFT_length` with psd_method="ar", which uses the MATLAB
-AR estimator. The long-PSD mode also uses this estimator. The median default
-remains available for existing production callers.
+The short FFT and long PSD tests use the running median by default.
+The MATLAB AR estimator remains optional and the existing fixed AR regression
+references explicitly select it.
 A noise-only check also exercises its white-noise replacement option.
 The CW tests use the reader's stored SPS with the full-FFT injection convention
 in run_cw_injection (including the actual H1 antenna and polarization response).
@@ -129,7 +127,7 @@ even when its analytical CR is above 5. Such misses remain failures.
 
 Four unit cases cover complex FFT coefficients, physical AR PSD, projected
 PSD with equalized power and peakmap, and log-frequency 2D selection.
-Eight recovery cases use the same search helpers as the data-dependent
+Eight legacy AR recovery cases use the same search helpers as the data-dependent
 tests. They always write temporary Gaussian SFDBs with fixed epochs and
 seeds, ignoring PYHOUGH_SFDB_DIR and any local detector files.
 
@@ -144,3 +142,20 @@ exactly. Recovery floats use relative tolerance 1e-8 and zero absolute
 tolerance, including very small k values. If a reference changes, compare
 the input, power, peakmap and candidate stages before accepting new values.
 A deliberate change to the method needs an independently reviewed baseline.
+
+## Median baseline migration (replaces the legacy AR recovery references above)
+
+Run the fixed-seed recovery tests serially, recording proposed values outside
+ the repository:
+
+    PYHOUGH_RECORD_MEDIAN=/tmp/pyhough-median-references.json python -m pytest -v -s tests/pipeline/test_pipeline.py -k numerical_regression
+
+Recording mode reports skips, not regression passes. Review all eight entries
+and the recovery diagnostics, then explicitly install the approved baseline:
+
+    cp /tmp/pyhough-median-references.json tests/pipeline/median_references.json
+    python -m pytest -v
+
+Normal tests fail if the baseline is missing and never rewrite it. Optional
+AR unit checks retain their existing reference values. The independent median
+LongPSD test checks projected PSD and equalized power without recording values.

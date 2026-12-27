@@ -1,0 +1,267 @@
+[1m============================= test session starts ==============================[0m
+platform darwin -- Python 3.9.13, pytest-7.1.2, pluggy-1.0.0 -- /Users/andrewmiller/opt/anaconda3/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/andrewmiller/Desktop/China/gwosc/pyhough, configfile: pytest.ini
+plugins: anyio-3.5.0, cov-6.1.1
+[1mcollecting ... [0mcollected 10 items
+
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[mono] {
+  "case": "mono",
+  "h0": 6.4e-24,
+  "trials": 1,
+  "expected_count": 114.4040216686718,
+  "measured_count": 124.0,
+  "direct_count": 124,
+  "count_sd": 7.886644251584936,
+  "expected_cr": 22.15946545652395,
+  "measured_cr": 24.40645173409494,
+  "cr_sd": 1.8467300360131877,
+  "predictive_z": 1.2167378196879801,
+  "frequency": 140.0,
+  "slope": 0.0,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 1.0576960946176002e-39,
+  "lambda_median": 3.8847894130167804,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[fdot] {
+  "case": "fdot",
+  "h0": 6.4e-24,
+  "trials": 1,
+  "expected_count": 101.15451960509262,
+  "measured_count": 106.0,
+  "direct_count": 106,
+  "count_sd": 7.6367756265079265,
+  "expected_cr": 19.05657187714411,
+  "measured_cr": 20.191169557255364,
+  "cr_sd": 1.78819584503379,
+  "predictive_z": 0.6344929629840492,
+  "frequency": 139.953125,
+  "slope": -1.1444091796875e-05,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 1.0576960946176002e-39,
+  "lambda_median": 3.2017975021297054,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[doppler] {
+  "case": "doppler",
+  "h0": 6.4e-24,
+  "trials": 1,
+  "expected_count": 100.871895486677,
+  "measured_count": 100.0,
+  "direct_count": 100,
+  "count_sd": 7.645186361840138,
+  "expected_cr": 17.735913744437905,
+  "measured_cr": 17.54033883081447,
+  "cr_sd": 1.7148920773182479,
+  "predictive_z": -0.11404502721201765,
+  "frequency": 139.955446576726,
+  "slope": -1.1444091796875e-05,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 1.0576960946176002e-39,
+  "lambda_median": 3.2106703985329106,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[heterodyne] {
+  "case": "heterodyne",
+  "h0": 6.4e-24,
+  "trials": 1,
+  "expected_count": 236.33558584447644,
+  "measured_count": 224.0,
+  "direct_count": 224,
+  "count_sd": 14.45837613383795,
+  "expected_cr": 6.444411531197818,
+  "measured_cr": 5.415348770495526,
+  "cr_sd": 1.206150777688573,
+  "predictive_z": -0.8531792042404129,
+  "frequency": 140.0,
+  "slope": 0.0,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 1.3221201182720002e-40,
+  "lambda_median": 0.4149618438134829,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[n1] {
+  "case": "n1",
+  "h0": 3.2e-23,
+  "trials": 1,
+  "expected_count": 206.09038745330344,
+  "measured_count": 200.0,
+  "direct_count": 200,
+  "count_sd": 12.117611417386271,
+  "expected_cr": 20.65878445711397,
+  "measured_cr": 19.819274868692062,
+  "cr_sd": 1.6703126117450509,
+  "predictive_z": -0.5026062681433229,
+  "frequency": 124.25,
+  "slope": 4.641025641025644e-05,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 1.3221201635262454e-40,
+  "lambda_median": 1.1544198389469638,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[n3] {
+  "case": "n3",
+  "h0": 1.6e-23,
+  "trials": 1,
+  "expected_count": 108.652152674397,
+  "measured_count": 94.0,
+  "direct_count": 94,
+  "count_sd": 9.792483882907685,
+  "expected_cr": 7.412969256734763,
+  "measured_cr": 5.377215510315064,
+  "cr_sd": 1.3605567860494772,
+  "predictive_z": -1.4962651815002357,
+  "frequency": 124.75,
+  "slope": 2.7358687772888993e-09,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 6.61059977735641e-41,
+  "lambda_median": 0.28745994175322687,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[n5] {
+  "case": "n5",
+  "h0": 3.2e-23,
+  "trials": 1,
+  "expected_count": 233.3135147981126,
+  "measured_count": 223.0,
+  "direct_count": 223,
+  "count_sd": 12.69197564828762,
+  "expected_cr": 24.16335080491461,
+  "measured_cr": 22.75047456542979,
+  "cr_sd": 1.738708013379411,
+  "predictive_z": -0.812601212286764,
+  "frequency": 124.75,
+  "slope": 1.61457158516863e-13,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 1.3221201635262454e-40,
+  "lambda_median": 1.4957285942881955,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[n7] {
+  "case": "n7",
+  "h0": 1.6e-23,
+  "trials": 1,
+  "expected_count": 124.77310668965993,
+  "measured_count": 110.0,
+  "direct_count": 110,
+  "count_sd": 10.424552661124878,
+  "expected_cr": 9.479960997483062,
+  "measured_cr": 7.441780550730163,
+  "cr_sd": 1.4382296050783971,
+  "predictive_z": -1.4171453845450488,
+  "frequency": 124.99999999999997,
+  "slope": 9.463202562651808e-18,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 6.610599762690368e-41,
+  "lambda_median": 0.439837778298355,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[0PN] {
+  "case": "0PN",
+  "h0": 4.8e-23,
+  "trials": 1,
+  "expected_count": 193.9039749589807,
+  "measured_count": 182.0,
+  "direct_count": 182,
+  "count_sd": 12.995562263093625,
+  "expected_cr": 8.753440713041805,
+  "measured_cr": 7.551702105881079,
+  "cr_sd": 1.3119373106156011,
+  "predictive_z": -0.916003072278532,
+  "frequency": 85.99999999999999,
+  "slope": 1.0306416834398093e-08,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 1.6526501478399987e-41,
+  "lambda_median": 0.5215169485158762,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+tests/pipeline/test_physical_prediction.py::test_physical_count_prediction[3.5PN] {
+  "case": "3.5PN",
+  "h0": 4.8e-23,
+  "trials": 1,
+  "expected_count": 172.66264019254575,
+  "measured_count": 151.0,
+  "direct_count": 151,
+  "count_sd": 12.382462865489241,
+  "expected_cr": 6.765698444088258,
+  "measured_cr": 4.567122290755294,
+  "cr_sd": 1.2567160481649642,
+  "predictive_z": -1.7494613493185585,
+  "frequency": 85.99999999999999,
+  "slope": 1.0306416834398093e-08,
+  "passed": true,
+  "method": "Independent-bin noncentral chi-square; known synthetic input PSD",
+  "input_psd": 1.2608720000000002e-46,
+  "noise_power_median": 1.6526501478399987e-41,
+  "lambda_median": 0.3934145519897334,
+  "distribution": "Independent Bernoulli approximation; correlations omitted",
+  "analytical_status": "Diagnostic only: median/LongPSD and correlations not modeled"
+}
+[32mPASSED[0m
+
+[1m====================== Pipeline recovery and noise checks ======================[0m
+======== Single-injection count / CR diagnostics (fixed truth template) ========
+[1mCase        Ninj   Pred count  Obs count   Count SD   Pred CR    Obs CR     CR SD      z*      Vote check[0m
+[32mmono            1     114.404    124.000      7.887     22.159     24.406      1.847   1.217   PASSED[0m
+[32mfdot            1     101.155    106.000      7.637     19.057     20.191      1.788   0.634   PASSED[0m
+[32mdoppler         1     100.872    100.000      7.645     17.736     17.540      1.715  -0.114   PASSED[0m
+[32mheterodyne      1     236.336    224.000     14.458      6.444      5.415      1.206  -0.853   PASSED[0m
+[32mn1              1     206.090    200.000     12.118     20.659     19.819      1.670  -0.503   PASSED[0m
+[32mn3              1     108.652     94.000      9.792      7.413      5.377      1.361  -1.496   PASSED[0m
+[32mn5              1     233.314    223.000     12.692     24.163     22.750      1.739  -0.813   PASSED[0m
+[32mn7              1     124.773    110.000     10.425      9.480      7.442      1.438  -1.417   PASSED[0m
+[32m0PN             1     193.904    182.000     12.996      8.753      7.552      1.312  -0.916   PASSED[0m
+[32m3.5PN           1     172.663    151.000     12.382      6.766      4.567      1.257  -1.749   PASSED[0m
+* Approximate z only: PSD estimator and correlations not modeled; status checks direct votes.
+Physical prediction JSON: /Users/andrewmiller/Desktop/China/gwosc/pyhough/pytest_physical_predictions.json
+========================== PyHough scientific summary ==========================
+[32mpassed: 10 | failed: 0 | error: 0 | skipped: 0 | xfailed: 0 | xpassed: 0 | exit: 0[0m
+------------- Signal recovery (physical prediction not evaluated) --------------
+[33mNot evaluated in this run[0m
+---------------------- Independent count / CR calibration ----------------------
+[33mNot evaluated in this run[0m
+----------------------------- Noise distributions ------------------------------
+[33mNot evaluated in this run[0m
+------------ Count PMF goodness of fit (discrete KS, Monte Carlo p) ------------
+[33mNot evaluated in this run[0m
+PMF p-values conditional on fitted independent reference probabilities; CR is an affine transform of counts.
+[33mPhysical amplitude-to-CR predictions for full injections and 1% map FAP: not evaluated.[0m
+JSON report: /Users/andrewmiller/Desktop/China/gwosc/pyhough/pytest_scientific_summary.json
+[32m============================= [32m[1m10 passed[0m[32m in 48.57s[0m[32m ==============================[0m

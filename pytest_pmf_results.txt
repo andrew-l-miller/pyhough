@@ -1,0 +1,57 @@
+[1m============================= test session starts ==============================[0m
+platform darwin -- Python 3.9.13, pytest-7.1.2, pluggy-1.0.0 -- /Users/andrewmiller/opt/anaconda3/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/andrewmiller/Desktop/China/gwosc/pyhough, configfile: pytest.ini
+plugins: anyio-3.5.0, cov-6.1.1
+[1mcollecting ... [0mcollected 9 items / 5 deselected / 4 selected
+
+tests/test_hough_calibration.py::test_fh_noise_count_calibration count: predicted=3.712, empirical=3.694; variance: predicted=3.425, empirical=3.495
+standard CR: predicted=0.000, empirical=-0.010; noise mu=3.712, sigma=1.851
+PMF goodness of fit: Binomial; discrete KS=0.01223; Monte Carlo p=0.5442; alpha=0.001
+reference=16384, validation=2048 | mean z=-0.412, variance z=0.629 | variance SE=0.1114
+known-PSD ideal mean=3.626; median mean=3.712
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_fh_on_grid_signal_calibration count: predicted=31.602, empirical=31.590; variance: predicted=9.684, empirical=9.782
+standard CR: predicted=15.116, empirical=15.110; noise mu=3.693, sigma=1.846
+PMF goodness of fit: Poisson-binomial; discrete KS=0.01655; Monte Carlo p=0.3451; alpha=0.001
+reference=16384, validation=2048 | mean z=-0.163, variance z=0.338 | variance SE=0.2897
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_fh_off_grid_signal_calibration count: predicted=20.052, empirical=20.109; variance: predicted=6.997, empirical=6.964
+standard CR: predicted=8.808, empirical=8.839; noise mu=3.725, sigma=1.854
+PMF goodness of fit: Poisson-binomial; discrete KS=0.04303; Monte Carlo p=0.7373; alpha=0.001
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_gfh_signal_count_calibration count: predicted=31.871, empirical=32.047; variance: predicted=9.769, empirical=9.730
+standard CR: predicted=15.154, empirical=15.249; noise mu=3.737, sigma=1.856
+PMF goodness of fit: Poisson-binomial; discrete KS=0.03706; Monte Carlo p=0.8669; alpha=0.001
+[32mPASSED[0m
+
+========================== PyHough scientific summary ==========================
+[32mpassed: 4 | failed: 0 | error: 0 | skipped: 0 | xfailed: 0 | xpassed: 0 | exit: 0[0m
+------------- Signal recovery (physical prediction not evaluated) --------------
+[33mNot evaluated in this run[0m
+---------------------- Independent count / CR calibration ----------------------
+[1mTest / model                                             | Expected PDF / PMF            | Statistic | Predicted | Measured  | Difference   | Status[0m
+[32mtest_fh_noise_count_calibration / median Monte Carlo     | Binomial                      | Count     | 3.712     | 3.694     | -0.48%       | PASSED[0m
+[32mtest_fh_noise_count_calibration / median Monte Carlo     | Standardized Binomial         | CR        | 0         | -0.009663 | -0.00966 abs | PASSED[0m
+[32mtest_fh_noise_count_calibration / median Monte Carlo     | Binomial                      | Variance  | 3.425     | 3.495     | +2.05%       | PASSED[0m
+[32mtest_fh_on_grid_signal_calibration / median Monte Carlo  | Poisson-binomial              | Count     | 31.6      | 31.59     | -0.04%       | PASSED[0m
+[32mtest_fh_on_grid_signal_calibration / median Monte Carlo  | Standardized Poisson-binomial | CR        | 15.12     | 15.11     | -0.04%       | PASSED[0m
+[32mtest_fh_on_grid_signal_calibration / median Monte Carlo  | Poisson-binomial              | Variance  | 9.684     | 9.782     | +1.01%       | PASSED[0m
+[32mtest_fh_off_grid_signal_calibration / median Monte Carlo | Poisson-binomial              | Count     | 20.05     | 20.11     | +0.29%       | PASSED[0m
+[32mtest_fh_off_grid_signal_calibration / median Monte Carlo | Standardized Poisson-binomial | CR        | 8.808     | 8.839     | +0.35%       | PASSED[0m
+[32mtest_fh_off_grid_signal_calibration / median Monte Carlo | Poisson-binomial              | Variance  | 6.997     | 6.964     | -0.47%       | PASSED[0m
+[32mtest_gfh_signal_count_calibration / median Monte Carlo   | Poisson-binomial              | Count     | 31.87     | 32.05     | +0.55%       | PASSED[0m
+[32mtest_gfh_signal_count_calibration / median Monte Carlo   | Standardized Poisson-binomial | CR        | 15.15     | 15.25     | +0.62%       | PASSED[0m
+[32mtest_gfh_signal_count_calibration / median Monte Carlo   | Poisson-binomial              | Variance  | 9.769     | 9.73      | -0.40%       | PASSED[0m
+----------------------------- Noise distributions ------------------------------
+[33mNot evaluated in this run[0m
+------------ Count PMF goodness of fit (discrete KS, Monte Carlo p) ------------
+[1mTest                                | Expected PMF     | N ref | N obs | KS      | p      | alpha | Status[0m
+[32mtest_fh_noise_count_calibration     | Binomial         | 16384 | 2048  | 0.01223 | 0.5442 | 0.001 | PASSED[0m
+[32mtest_fh_on_grid_signal_calibration  | Poisson-binomial | 16384 | 2048  | 0.01655 | 0.3451 | 0.001 | PASSED[0m
+[32mtest_fh_off_grid_signal_calibration | Poisson-binomial | 2048  | 128   | 0.04303 | 0.7373 | 0.001 | PASSED[0m
+[32mtest_gfh_signal_count_calibration   | Poisson-binomial | 2048  | 128   | 0.03706 | 0.8669 | 0.001 | PASSED[0m
+PMF p-values conditional on fitted independent reference probabilities; CR is an affine transform of counts.
+[33mPhysical amplitude-to-CR predictions for full injections and 1% map FAP: not evaluated.[0m
+JSON report: /Users/andrewmiller/Desktop/China/gwosc/pyhough/pytest_scientific_summary.json
+[32m================= [32m[1m4 passed[0m, [33m5 deselected[0m[32m in 145.08s (0:02:25)[0m[32m ==================[0m

@@ -1,0 +1,501 @@
+[1m============================= test session starts ==============================[0m
+platform darwin -- Python 3.9.13, pytest-7.1.2, pluggy-1.0.0 -- /Users/andrewmiller/opt/anaconda3/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/andrewmiller/Desktop/China/gwosc/pyhough, configfile: pytest.ini, testpaths: tests
+plugins: anyio-3.5.0, cov-6.1.1
+[1mcollecting ... [0mcollected 274 items
+
+tests/test_cand_sel.py::test_robust_statistics_with_outlier [32mPASSED[0m
+tests/test_cand_sel.py::test_global_ranking_coordinates_metadata_and_suppression[False] [32mPASSED[0m
+tests/test_cand_sel.py::test_global_ranking_coordinates_metadata_and_suppression[True] [32mPASSED[0m
+tests/test_cand_sel.py::test_local_candidate_algorithms_recover_loudest_pixel[select_cands_auto] [32mPASSED[0m
+tests/test_cand_sel.py::test_local_candidate_algorithms_recover_loudest_pixel[select_cands_2d] [32mPASSED[0m
+tests/test_cand_sel.py::test_local_candidate_algorithms_recover_loudest_pixel[select_cands_transients_nonuni] [32mPASSED[0m
+tests/test_cand_sel.py::test_global_candidates_skip_nonfinite [32mPASSED[0m
+tests/test_cand_sel.py::test_coincidence_selects_highest_cr_inside_distance [32mPASSED[0m
+tests/test_cand_sel.py::test_chirp_mass_parameter_sign[select_cands_global] [32mPASSED[0m
+tests/test_cand_sel.py::test_chirp_mass_parameter_sign[select_cands_auto] [32mPASSED[0m
+tests/test_cand_sel.py::test_chirp_mass_parameter_sign[select_cands_2d] [32mPASSED[0m
+tests/test_cand_sel.py::test_chirp_mass_parameter_sign[select_cands_transients_nonuni] [32mPASSED[0m
+tests/test_ffting.py::test_window_mean_square_normalization[no] [32mPASSED[0m
+tests/test_ffting.py::test_window_mean_square_normalization[flatcos] [32mPASSED[0m
+tests/test_ffting.py::test_window_mean_square_normalization[tukey] [32mPASSED[0m
+tests/test_ffting.py::test_window_mean_square_normalization[gauss] [32mPASSED[0m
+tests/test_ffting.py::test_window_finite_length_approximate_normalization[bartlett] [32mPASSED[0m
+tests/test_ffting.py::test_window_finite_length_approximate_normalization[hanning] [32mPASSED[0m
+tests/test_ffting.py::test_odd_length_windows[bartlett] [32mPASSED[0m
+tests/test_ffting.py::test_odd_length_windows[hanning] [32mPASSED[0m
+tests/test_ffting.py::test_reconstruct_real_strain_without_nyquist_component [32mPASSED[0m
+tests/test_ffting.py::test_band_indices_and_downsample_normalization [32mPASSED[0m
+tests/test_ffting.py::test_full_band_and_downsampled_injection_same_physical_amplitude [32mPASSED[0m
+tests/test_ffting.py::test_heterodyne_removes_modelled_drift_preserving_residual[0.0] [32mPASSED[0m
+tests/test_ffting.py::test_heterodyne_removes_modelled_drift_preserving_residual[1.0] [32mPASSED[0m
+tests/test_ffting.py::test_heterodyne_removes_modelled_drift_preserving_residual[-1.0] [32mPASSED[0m
+tests/test_ffting.py::test_white_noise_sft_power_distribution [32mPASSED[0m
+tests/test_ffting.py::test_fft_length_and_overlap [32mPASSED[0m
+tests/test_ffting.py::test_bandlimited_frequency_axis_matches_spectrogram [32mPASSED[0m
+tests/test_ffting.py::test_skip_injection_into_zero_sft[False-False-False] [32mPASSED[0m
+tests/test_ffting.py::test_skip_injection_into_zero_sft[False-True-False] [32mPASSED[0m
+tests/test_ffting.py::test_skip_injection_into_zero_sft[False-True-True] [32mPASSED[0m
+tests/test_ffting.py::test_skip_injection_into_zero_sft[True-False-False] [32mPASSED[0m
+tests/test_ffting.py::test_skip_injection_into_zero_sft[True-True-False] [32mPASSED[0m
+tests/test_ffting.py::test_skip_injection_into_zero_sft[True-True-True] [32mPASSED[0m
+tests/test_ffting.py::test_heterodyne_with_fft_length_change_without_downsampling [32mPASSED[0m
+tests/test_ffting.py::test_injection_into_nonzero_synthetic_sfdb_reconstructs_amplitude [32mPASSED[0m
+tests/test_ffting.py::test_heterodyned_track_into_peakmap_and_frequency_hough [32mPASSED[0m
+tests/test_ffting.py::test_noise_amplitude_uses_median_over_log_two [32mPASSED[0m
+tests/test_ffting.py::test_gap_before_live_sft_still_recovers_injection [32mPASSED[0m
+tests/test_gfh.py::test_exact_power_law_track[LongT_GENERALIZED_fasthough-3.0] [32mPASSED[0m
+tests/test_gfh.py::test_exact_power_law_track[LongT_GENERALIZED_fasthough-5.0] [32mPASSED[0m
+tests/test_gfh.py::test_exact_power_law_track[LongT_GENERALIZED_fasthough-7.0] [32mPASSED[0m
+tests/test_gfh.py::test_exact_power_law_track[LongT_GENERALIZED_fasthough-3.6666666666666665] [32mPASSED[0m
+tests/test_gfh.py::test_exact_power_law_track[LongT_GENERALIZED_fasthough_nonuni-3.0] [32mPASSED[0m
+tests/test_gfh.py::test_exact_power_law_track[LongT_GENERALIZED_fasthough_nonuni-5.0] [32mPASSED[0m
+tests/test_gfh.py::test_exact_power_law_track[LongT_GENERALIZED_fasthough_nonuni-7.0] [32mPASSED[0m
+tests/test_gfh.py::test_exact_power_law_track[LongT_GENERALIZED_fasthough_nonuni-3.6666666666666665] [32mPASSED[0m
+tests/test_gfh.py::test_weighted_histogram_exact_edges_and_out_of_range [32mPASSED[0m
+tests/test_gfh.py::test_nonuniform_counts_match_independent_loop [32mPASSED[0m
+tests/test_gfh.py::test_nonuniform_exponential_track_recovery[105.0-0.0] [32mPASSED[0m
+tests/test_gfh.py::test_nonuniform_exponential_track_recovery[105.03-60000.0] [32mPASSED[0m
+tests/test_gfh.py::test_uniform_exponential_track_recovery [32mPASSED[0m
+tests/test_gfh.py::test_legacy_gfh_counts_final_timestamp [32mPASSED[0m
+tests/test_gfh.py::test_gfh_is_import_safe_in_a_fresh_interpreter [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-False-1.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-False-3.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-False-5.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-False-7.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-False-3.6666666666666665] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-True-1.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-True-3.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-True-5.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-True-7.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[False-True-3.6666666666666665] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-False-1.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-False-3.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-False-5.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-False-7.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-False-3.6666666666666665] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-True-1.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-True-3.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-True-5.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-True-7.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_and_numba_match_brute_force[True-True-3.6666666666666665] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_stats_reject_wrong_probability_array_length[vary_p0_hfdf_compute_mu_sigma_nonuni_grids-3.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_stats_reject_wrong_probability_array_length[FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids-2.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_noise_only_critical_ratio_at_a_single_bin [32mPASSED[0m
+tests/test_gfh_statistics.py::test_fast_stats_zero_slope_one_opportunity_per_bin[1.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_fast_stats_zero_slope_one_opportunity_per_bin[3.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_fast_stats_zero_slope_one_opportunity_per_bin[5.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_fast_stats_zero_slope_one_opportunity_per_bin[7.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_fast_stats_zero_slope_one_opportunity_per_bin[3.6666666666666665] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_stats_zero_slope_one_opportunity_per_bin[1.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_stats_zero_slope_one_opportunity_per_bin[5.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_stats_zero_slope_one_opportunity_per_bin[7.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_numpy_stats_zero_slope_one_opportunity_per_bin[3.6666666666666665] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_nonuniform_map_agrees_with_fast_stats_on_complete_peakmap[1.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_nonuniform_map_agrees_with_fast_stats_on_complete_peakmap[5.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_nonuniform_map_agrees_with_fast_stats_on_complete_peakmap[7.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_nonuniform_map_agrees_with_fast_stats_on_complete_peakmap[3.6666666666666665] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_stats_match_actual_frequency_bins_with_gaps[1.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_stats_match_actual_frequency_bins_with_gaps[3.0] [32mPASSED[0m
+tests/test_gfh_statistics.py::test_stats_match_actual_frequency_bins_with_gaps[3.6666666666666665] [32mPASSED[0m
+tests/test_hm.py::test_spin_down_grid_covers_zero_and_has_expected_spacing [32mPASSED[0m
+tests/test_hm.py::test_linear_track_peak_location [32mPASSED[0m
+tests/test_hm.py::test_fh_includes_last_time_group [32mPASSED[0m
+tests/test_hm.py::test_fh_two_timestamp_groups [32mPASSED[0m
+tests/test_hm.py::test_fh_upper_frequency_bin [32mPASSED[0m
+tests/test_hough_calibration.py::test_fh_noise_count_calibration count: predicted=3.712, empirical=3.694; variance: predicted=3.425, empirical=3.495
+standard CR: predicted=0.000, empirical=-0.010; noise mu=3.712, sigma=1.851
+reference=16384, validation=2048 | mean z=-0.412, variance z=0.629 | variance SE=0.1114
+known-PSD ideal mean=3.626; median mean=3.712
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_fh_on_grid_signal_calibration count: predicted=31.602, empirical=31.590; variance: predicted=9.684, empirical=9.782
+standard CR: predicted=15.116, empirical=15.110; noise mu=3.693, sigma=1.846
+reference=16384, validation=2048 | mean z=-0.163, variance z=0.338 | variance SE=0.2897
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_fh_off_grid_signal_calibration count: predicted=20.052, empirical=20.109; variance: predicted=6.997, empirical=6.964
+standard CR: predicted=8.808, empirical=8.839; noise mu=3.725, sigma=1.854
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_gfh_signal_count_calibration count: predicted=31.871, empirical=32.047; variance: predicted=9.769, empirical=9.730
+standard CR: predicted=15.154, empirical=15.249; noise mu=3.737, sigma=1.856
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_followup_fh_maximized_background median shift after maximization=3.156
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_followup_fh_robust_signal_contamination paired local median/MAD shifts: [3.59375    2.87249815]
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_followup_fh_robust_window_stability median RMSE for 12, 48, 96 bins: [0.7071067811865476, 0.4841229182759271, 0.3535533905932738]
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_followup_robust_candidate_false_alarm 90th-percentile map threshold=5.396; holdout FAP=0.110
+[32mPASSED[0m
+tests/test_hough_calibration.py::test_fh_standard_candidate_false_alarm standard CR map threshold=4.538; holdout FAP=0.070
+[32mPASSED[0m
+tests/test_inject.py::test_phase_from_constant_frequency[0.125] [32mPASSED[0m
+tests/test_inject.py::test_phase_from_constant_frequency[0.0625] [32mPASSED[0m
+tests/test_inject.py::test_bin_centred_injection_amplitude_and_power[64] [32mPASSED[0m
+tests/test_inject.py::test_bin_centred_injection_amplitude_and_power[128] [32mPASSED[0m
+tests/test_inject.py::test_zero_amplitude_and_superposition [32mPASSED[0m
+tests/test_inject.py::test_half_bin_leakage_matches_rectangular_window [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[-45.0--1.0] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[-45.0--0.4] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[-45.0-0.0] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[-45.0-0.4] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[-45.0-1.0] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[0.0--1.0] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[0.0--0.4] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[0.0-0.0] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[0.0-0.4] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[0.0-1.0] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[30.0--1.0] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[30.0--0.4] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[30.0-0.0] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[30.0-0.4] [32mPASSED[0m
+tests/test_inject.py::test_polarisation_norm_and_ellipticity[30.0-1.0] [32mPASSED[0m
+tests/test_inject.py::test_sidereal_response_is_real_for_linear_polarization_and_has_five_harmonics[ligoh] [32mPASSED[0m
+tests/test_inject.py::test_sidereal_response_is_real_for_linear_polarization_and_has_five_harmonics[ligol] [32mPASSED[0m
+tests/test_inject.py::test_sidereal_indices_wrap_and_ranges [32mPASSED[0m
+tests/test_inject.py::test_random_orientation_is_isotropic [32mPASSED[0m
+tests/test_inject.py::test_linear_frequency_phase_converges_to_continuous_integral [32mPASSED[0m
+tests/test_injection_entrypoints.py::test_injection_module_import_does_not_start_search[run_cw_injection] [32mPASSED[0m
+tests/test_injection_entrypoints.py::test_injection_module_import_does_not_start_search[run_tcw_injection] [32mPASSED[0m
+tests/test_injection_entrypoints.py::test_transient_runner_statistics_call_matches_signature [32mPASSED[0m
+tests/test_make_pm_hm.py::test_make_pm_hm [32mPASSED[0m
+tests/test_matlab_estimators.py::test_ar_direction_and_normalization [32mPASSED[0m
+tests/test_matlab_estimators.py::test_ar_extreme_spike_and_restart [32mPASSED[0m
+tests/test_matlab_estimators.py::test_ar_constant_and_zero_fft [32mPASSED[0m
+tests/test_matlab_estimators.py::test_fh_peak_primary_and_secondary [32mPASSED[0m
+tests/test_matlab_estimators.py::test_fh_peak_zero_mad_is_not_infinite_significance [32mPASSED[0m
+tests/test_numerical_regression.py::test_chirping_strain_complex_fourier_bins [32mPASSED[0m
+tests/test_numerical_regression.py::test_ar_psd_physical_units [32mPASSED[0m
+tests/test_numerical_regression.py::test_optional_ar_long_psd_and_equalized_power [32mPASSED[0m
+tests/test_numerical_regression.py::test_2d_log_grid_crop_and_suppression [32mPASSED[0m
+tests/test_numerical_regression.py::test_running_median_asd_reference [32mPASSED[0m
+tests/test_numerical_regression.py::test_long_psd_default_is_median [32mPASSED[0m
+tests/test_numerical_regression.py::test_median_long_psd_independent_reference [32mPASSED[0m
+tests/test_physics.py::test_newtonian_binary_scales[0.01] [32mPASSED[0m
+tests/test_physics.py::test_newtonian_binary_scales[0.03] [32mPASSED[0m
+tests/test_physics.py::test_newtonian_binary_scales[0.1] [32mPASSED[0m
+tests/test_physics.py::test_newtonian_binary_scales[1.4] [32mPASSED[0m
+tests/test_physics.py::test_frequency_coordinate_roundtrip[1.0] [32mPASSED[0m
+tests/test_physics.py::test_frequency_coordinate_roundtrip[3.0] [32mPASSED[0m
+tests/test_physics.py::test_frequency_coordinate_roundtrip[5.0] [32mPASSED[0m
+tests/test_physics.py::test_frequency_coordinate_roundtrip[7.0] [32mPASSED[0m
+tests/test_physics.py::test_frequency_coordinate_roundtrip[3.6666666666666665] [32mPASSED[0m
+tests/test_physics.py::test_reference_epoch_shift_for_inspiral[-50.0] [32mPASSED[0m
+tests/test_physics.py::test_reference_epoch_shift_for_inspiral[0.0] [32mPASSED[0m
+tests/test_physics.py::test_reference_epoch_shift_for_inspiral[50.0] [32mPASSED[0m
+tests/test_physics.py::test_reference_epoch_shift_matches_injected_model[1.0] [32mPASSED[0m
+tests/test_physics.py::test_reference_epoch_shift_matches_injected_model[3.0] [32mPASSED[0m
+tests/test_physics.py::test_reference_epoch_shift_matches_injected_model[5.0] [32mPASSED[0m
+tests/test_physics.py::test_reference_epoch_shift_matches_injected_model[7.0] [32mPASSED[0m
+tests/test_physics.py::test_reference_epoch_shift_matches_injected_model[3.6666666666666665] [32mPASSED[0m
+tests/test_pipeline_calibration.py::test_strain_amplitude_predicts_number_count_and_cr h0=1.00e-23, ASD=1.12e-23, TFFT=4 s, N=12000
+Expected count=4839.99 | measured=4780
+Expected CR=135.891 +/- 1.856 | measured=133.819
+[32mPASSED[0m
+tests/test_pipeline_calibration.py::test_long_psd_noise_normalization [32mPASSED[0m
+tests/test_pipeline_calibration.py::test_long_psd_reference_excludes_target_samples [32mPASSED[0m
+tests/test_pipeline_calibration.py::test_off_bin_peak_count_and_cr offset=0: count=11503, expected=11537.964, CR=267.389, expected CR=268.325
+offset=0.125: count=11124, expected=11053.333, CR=257.247, expected CR=255.356
+offset=0.25: count=9668, expected=9632.188, CR=218.286, expected CR=217.327
+offset=0.375: count=7432, expected=7457.943, CR=158.452, expected CR=159.146
+offset=0.5: count=5102, expected=5009.861, CR=96.103, expected CR=93.637
+[32mPASSED[0m
+tests/test_pipeline_calibration.py::test_overlapping_fft_peak_count_covariance independent variance=2.2240, covariance corrected=2.7482, measured=2.8378
+[32mPASSED[0m
+tests/test_pm.py::test_peakmap_exact_indices_threshold_and_empty_columns [32mPASSED[0m
+tests/test_pm.py::test_peakmap_single_peak_keeps_vector_shape [32mPASSED[0m
+tests/test_pm.py::test_peakmap_no_peaks [32mPASSED[0m
+tests/test_pm.py::test_simulated_spectrogram_has_peakmap_axis_order [32mPASSED[0m
+tests/test_pm.py::test_simulated_exponential_power_and_peak_probability [32mPASSED[0m
+tests/test_pm.py::test_empirical_probability_with_veto_and_empty_sft [32mPASSED[0m
+tests/test_pm.py::test_doppler_removal_corrects_each_sft [32mPASSED[0m
+tests/test_pm.py::test_sky_coordinate_units [32mPASSED[0m
+tests/test_provider_injections.py::test_registry_metadata_and_bound_provider[sinusoid-kwargs0] [32mPASSED[0m
+tests/test_provider_injections.py::test_registry_metadata_and_bound_provider[sinusoid_drift-kwargs1] [32mPASSED[0m
+tests/test_provider_injections.py::test_registry_metadata_and_bound_provider[cw-kwargs2] [32mPASSED[0m
+tests/test_provider_injections.py::test_registry_metadata_and_bound_provider[power_law-kwargs3] [32mPASSED[0m
+tests/test_provider_injections.py::test_registry_metadata_and_bound_provider[cbc-kwargs4] [32mPASSED[0m
+tests/test_provider_injections.py::test_cw_uses_requested_sft_velocity [32mPASSED[0m
+tests/test_provider_injections.py::test_missing_velocity_is_rejected [32mPASSED[0m
+tests/test_provider_injections.py::test_power_law_requires_exactly_one_k_or_mc[kwargs0] [32mPASSED[0m
+tests/test_provider_injections.py::test_power_law_requires_exactly_one_k_or_mc[kwargs1] [32mPASSED[0m
+tests/test_provider_injections.py::test_cbc_absolute_vs_relative_time_are_equivalent [32mPASSED[0m
+tests/test_signal_simulations.py::test_sinusoidal_signal [32mPASSED[0m
+tests/test_signal_simulations.py::test_linear_drift[-0.01] [32mPASSED[0m
+tests/test_signal_simulations.py::test_linear_drift[0.0] [32mPASSED[0m
+tests/test_signal_simulations.py::test_linear_drift[0.01] [32mPASSED[0m
+tests/test_signal_simulations.py::test_cw_doppler_frequency_and_intrinsic_amplitude [32mPASSED[0m
+tests/test_signal_simulations.py::test_power_law_linearization_and_amplitude[3.0-2--1] [32mPASSED[0m
+tests/test_signal_simulations.py::test_power_law_linearization_and_amplitude[5.0-2--1] [32mPASSED[0m
+tests/test_signal_simulations.py::test_power_law_linearization_and_amplitude[7.0-3--1] [32mPASSED[0m
+tests/test_signal_simulations.py::test_power_law_linearization_and_amplitude[3.6666666666666665-0.6666666666666666-1] [32mPASSED[0m
+tests/test_signal_simulations.py::test_exponential_spindown [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.03-0.03-1] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.03-0.03-1.5] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.03-0.03-2] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.03-0.03-2.5] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.03-0.03-3] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.03-0.03-3.5] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.1-0.005-1] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.1-0.005-1.5] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.1-0.005-2] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.1-0.005-2.5] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.1-0.005-3] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_newtonian_limit_mass_exchange_and_monotonicity[0.1-0.005-3.5] [32mPASSED[0m
+tests/test_signal_simulations.py::test_unsupported_pn_order [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_rejects_nonpositive_time_to_merger[0.0] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_rejects_nonpositive_time_to_merger[-1.0] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_rejects_nonpositive_time_to_merger[nan] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_rejects_nonpositive_time_to_merger[inf] [32mPASSED[0m
+tests/test_signal_simulations.py::test_pn_rejects_nonpositive_time_to_merger[tau4] [32mPASSED[0m
+tests/test_signal_simulations.py::test_1pn_coefficient_against_published_expression [32mPASSED[0m
+tests/test_signal_simulations.py::test_incremental_pn_coefficients_against_published_expression[1.5] [32mPASSED[0m
+tests/test_signal_simulations.py::test_incremental_pn_coefficients_against_published_expression[2.0] [32mPASSED[0m
+tests/test_signal_simulations.py::test_incremental_pn_coefficients_against_published_expression[2.5] [32mPASSED[0m
+tests/test_signal_simulations.py::test_incremental_pn_coefficients_against_published_expression[3.0] [32mPASSED[0m
+tests/test_signal_simulations.py::test_incremental_pn_coefficients_against_published_expression[3.5] [32mPASSED[0m
+tests/test_time_conversions.py::test_gps_epoch_and_j2000 [32mPASSED[0m
+tests/test_time_conversions.py::test_gps_mjd_round_trip_away_from_leap_transitions [32mPASSED[0m
+tests/test_time_conversions.py::test_observing_run_science_segment_validation[O3] Science segments span GPS [1238166018.0, 1269363618.0000002] and are fully contained within O3 (2019-04-01T15:00:00 -- 2020-03-27T17:00:00)
+[32mPASSED[0m
+tests/test_time_conversions.py::test_observing_run_science_segment_validation[O4a] Science segments span GPS [1369000817.9999998, 1389456017.9999998] and are fully contained within O4a (2023-05-24T22:00:00 -- 2024-01-16T16:00:00)
+[32mPASSED[0m
+tests/test_time_conversions.py::test_observing_run_science_segment_validation[O4b] Science segments span GPS [1396796418.0, 1422057618.0] and are fully contained within O4b (2024-04-10T15:00:00 -- 2025-01-28T00:00:00)
+[32mPASSED[0m
+tests/test_time_conversions.py::test_observing_run_science_segment_validation[O4ab] Science segments span GPS [1369000817.9999998, 1422057618.0] and are fully contained within O4ab (2023-05-24T22:00:00 -- 2025-01-28T00:00:00)
+[32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_monochromatic_and_linear_drift_recovery[0.0] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_monochromatic_and_linear_drift_recovery[-0.125] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_doppler_modulated_cw_peakmap_recovery [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_power_law_injection_recovery[LongT_GENERALIZED_fasthough-3.0] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_power_law_injection_recovery[LongT_GENERALIZED_fasthough-5.0] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_power_law_injection_recovery[LongT_GENERALIZED_fasthough-7.0] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_power_law_injection_recovery[LongT_GENERALIZED_fasthough-3.6666666666666665] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_power_law_injection_recovery[LongT_GENERALIZED_fasthough_nonuni-3.0] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_power_law_injection_recovery[LongT_GENERALIZED_fasthough_nonuni-5.0] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_power_law_injection_recovery[LongT_GENERALIZED_fasthough_nonuni-7.0] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_power_law_injection_recovery[LongT_GENERALIZED_fasthough_nonuni-3.6666666666666665] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_binary_chirp_recovery_with_cr_and_coincidence[select_cands_transients_nonuni] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_binary_chirp_recovery_with_cr_and_coincidence[select_cands_global] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_pn_chirp_recovery_with_quasinewtonian_templates[1] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_pn_chirp_recovery_with_quasinewtonian_templates[1.5] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_pn_chirp_recovery_with_quasinewtonian_templates[2] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_pn_chirp_recovery_with_quasinewtonian_templates[2.5] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_pn_chirp_recovery_with_quasinewtonian_templates[3] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_pn_chirp_recovery_with_quasinewtonian_templates[3.5] [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_seeded_noise_peakmap_gfh_background [32mPASSED[0m
+tests/integration/test_injection_recovery.py::test_peak_selection_efficiency_increases_with_injected_amplitude [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_spectrogram_noise_exponential[short median] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_spectrogram_noise_exponential[stored CW] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_spectrogram_noise_exponential[white replacement] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_gfh_noise_cr_normal [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_fh_noise_number_count_normal [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_neutron_star_gfh[n=1] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_neutron_star_gfh[n=3] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_neutron_star_gfh[n=5] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_neutron_star_gfh[n=7] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_binary_gfh[Newtonian] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_binary_gfh[3.5PN] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_cw_fh[mono] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_cw_fh[fdot] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_cw_fh[doppler] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_heterodyne_fh [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_gfh_numerical_regression[n1] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_gfh_numerical_regression[n3] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_gfh_numerical_regression[n5] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_gfh_numerical_regression[n7] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_gfh_numerical_regression[0PN] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_gfh_numerical_regression[3.5PN] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_fh_numerical_regression[mono] [32mPASSED[0m
+tests/pipeline/test_pipeline.py::test_fh_numerical_regression[fdot] [32mPASSED[0m
+
+[1m====================== Pipeline recovery and noise checks ======================[0m
+[1m[32mPASSED | short median[0m
+  H1:GDS-CALIB_STRAIN_CLEAN_AR_20230524_161135.SFDB09 | Gaussian data | ASD=1.12e-23 strain/sqrt(Hz)
+  Power mean=0.996, std=1.055, KS distance=0.025 (Exp(1))
+[1m[32mPASSED | stored CW[0m
+  H1:GDS-CALIB_STRAIN_CLEAN_AR_20230524_161135.SFDB09 | Gaussian data | ASD=1.12e-23 strain/sqrt(Hz)
+  Power mean=1.000, std=0.999, KS distance=0.001 (Exp(1))
+[1m[32mPASSED | white replacement[0m
+  H1:GDS-CALIB_STRAIN_CLEAN_AR_20230524_161135.SFDB09 | Gaussian data | ASD=1.12e-23 strain/sqrt(Hz)
+  Power mean=1.001, std=1.003, KS distance=0.001 (Exp(1))
+[1m[32mPASSED | GFH noise background[0m
+  CR mean=-0.027, std=1.024, KS distance=0.035 (N(0,1))
+[1m[32mPASSED | FH noise background[0m
+  Count mean=19.32, std=4.25; standardized mean=-0.003, std=1.006, KS=0.060
+[1m[32mPASSED | Neutron-star GFH[0m
+[36m  INJECT  n=1, h0=3.20e-23, TFFT=4 s, dur=2000 s, f_start=130.13000 Hz, f_ref=124.26622 Hz, k=4.61077e-05[0m
+  RECOVER f_ref=124.00000 Hz, k=4.72436e-05
+[1m[32m  CR=26.62 | distance=1.73 bins[0m
+  2D grid 199 x 57 | quota=113 | selected=113 | CR > 5: 18
+[1m[32mPASSED | Neutron-star GFH[0m
+[36m  INJECT  n=3, h0=1.60e-23, TFFT=4 s, dur=2000 s, f_start=130.13000 Hz, f_ref=124.51546 Hz, k=2.72282e-09[0m
+  RECOVER f_ref=124.75000 Hz, k=2.62476e-09
+[1m[32m  CR=8.16 | distance=2.81 bins[0m
+  2D grid 199 x 75 | quota=149 | selected=149 | CR > 5: 4
+[1m[32mPASSED | Neutron-star GFH[0m
+[36m  INJECT  n=5, h0=3.20e-23, TFFT=4 s, dur=2000 s, f_start=130.13000 Hz, f_ref=124.73835 Hz, k=1.60792e-13[0m
+  RECOVER f_ref=124.75000 Hz, k=1.63103e-13
+[1m[32m  CR=32.70 | distance=1.40 bins[0m
+  2D grid 199 x 100 | quota=199 | selected=199 | CR > 5: 38
+[1m[32mPASSED | Neutron-star GFH[0m
+[36m  INJECT  n=7, h0=1.60e-23, TFFT=4 s, dur=2000 s, f_start=130.13000 Hz, f_ref=124.93928 Hz, k=9.49531e-18[0m
+  RECOVER f_ref=125.00000 Hz, k=9.53636e-18
+[1m[32m  CR=11.62 | distance=0.61 bins[0m
+  2D grid 199 x 132 | quota=262 | selected=262 | CR > 5: 9
+[1m[32mPASSED | PBH SFDB[0m
+  local | H1:GDS-CALIB_STRAIN_CLEAN_AR_20230524_161135.SFDB09 | 1024 s -> 0.5 s | 1256 short FFTs | Gaussian master, 4 s median long PSD
+[1m[32mPASSED | Newtonian GFH[0m
+[36m  INJECT  n=3.66667, h0=4.80e-23, TFFT=0.5 s, dur=314 s, f_start=71.00000 Hz, f_ref=84.89473 Hz, k=1.04766e-08, Mc=0.09000 Msun[0m
+  RECOVER f_ref=86.00000 Hz, k=1.07867e-08, Mc=0.09159 Msun
+[1m[32m  CR=15.19 | distance=0.82 bins[0m
+  2D grid 47 x 14 | quota=6 | selected=6 | CR > 5: 3
+[1m[32mPASSED | PBH SFDB[0m
+  local | H1:GDS-CALIB_STRAIN_CLEAN_AR_20230524_161135.SFDB09 | 1024 s -> 0.5 s | 1256 short FFTs | Gaussian master, 4 s median long PSD
+[1m[32mPASSED | 3.5PN -> Newtonian GFH[0m
+[36m  INJECT  n=3.66667, h0=4.80e-23, TFFT=0.5 s, dur=314 s, f_start=71.00000 Hz, f_ref=84.73451 Hz, k=1.04766e-08, Mc=0.09000 Msun[0m
+  RECOVER f_ref=86.00000 Hz, k=1.03064e-08, Mc=0.08912 Msun
+[1m[32m  CR=12.20 | distance=0.72 bins[0m
+  2D grid 47 x 14 | quota=6 | selected=6 | CR > 5: 2
+[1m[32mPASSED | CW mono FH[0m
+  f_start=140.003000 Hz | duration=8192 s
+[36m  INJECT  h0=6.40e-24, TFFT=64 s, f_ref=140.0030000 Hz, fdot=0.00000e+00 Hz/s[0m
+  RECOVER f_ref=140.0000000 Hz, fdot=-1.90735e-06 Hz/s
+[1m[32m  CR=33.48 (standard) | distance=1.02 bins[0m
+  Count=161 | noise mu=19.3703, sigma=4.2308
+  GRID 3391 x 25 = 84775 pixels | primary quota=847 | selected=755 (0.891%)
+[1m[32mPASSED | CW fdot FH[0m
+  f_start=140.003000 Hz | duration=8192 s
+[36m  INJECT  h0=6.40e-24, TFFT=64 s, f_ref=139.9538480 Hz, fdot=-1.20000e-05 Hz/s[0m
+  RECOVER f_ref=139.9531250 Hz, fdot=-1.14441e-05 Hz/s
+[1m[32m  CR=25.44 (standard) | distance=0.30 bins[0m
+  Count=127 | noise mu=19.3654, sigma=4.23032
+  GRID 3391 x 25 = 84775 pixels | primary quota=847 | selected=759 (0.895%)
+[1m[32mPASSED | CW Doppler FH[0m
+  local | H1:GDS-CALIB_STRAIN_CLEAN_AR_20230524_161135.SFDB09 | 36 live FFTs | white noise
+[36m  INJECT  h0=6.40e-24, TFFT=1024 s, f_ref=140.0025880 Hz, fdot=-4.47035e-08 Hz/s[0m
+  RECOVER f_ref=140.0026929 Hz, fdot=0.00000e+00 Hz/s
+[1m[32m  CR=20.06 (standard) | distance=0.85 bins[0m
+  Count=35 | noise mu=2.79384, sigma=1.60516
+  GRID 2047 x 25 = 51175 pixels | primary quota=511 | selected=396 (0.774%)
+[1m[32mPASSED | Before heterodyning[0m
+[36m  INJECT  h0=6.40e-24, fdot=-2.00000e-03 Hz/s | TFFT=4 s[0m
+  MISS: selected fdot=-1.98364e-03 Hz/s | CR=4.31 | distance=0.58 bins
+  Analytical CR=4.31
+  Count=210 | robust median=196, sigma=5.93032
+  GRID 211 x 101 = 21311 pixels | primary quota=213 | selected=62 (0.291%) | nearest selected: 0.58 bins, follow-up CR=2.36, analytical CR=4.31
+[1m[32mPASSED | Heterodyne FH[0m
+  Raw fdot=-0.002 Hz/s | 4 s -> 8 s | expected residual fdot=0
+[36m  INJECT  h0=6.40e-24, TFFT=8 s, f_ref=140.0030000 Hz, fdot=0.00000e+00 Hz/s[0m
+  RECOVER f_ref=140.0000000 Hz, fdot=-1.52588e-05 Hz/s
+[1m[32m  CR=5.42 (standard) | distance=1.00 bins[0m
+  Count=224 | noise mu=159.085, sigma=11.9872
+  GRID 31 x 25 = 775 pixels | primary quota=7 | selected=6 (0.774%)
+[1m[32mPASSED | Neutron-star GFH[0m
+[36m  INJECT  n=1, h0=3.20e-23, TFFT=4 s, dur=2000 s, f_start=130.13000 Hz, f_ref=124.26622 Hz, k=4.61077e-05[0m
+  RECOVER f_ref=124.00000 Hz, k=4.72436e-05
+[1m[32m  CR=26.62 | distance=1.73 bins[0m
+  2D grid 199 x 57 | quota=113 | selected=113 | CR > 5: 18
+[1m[32mPASSED | Neutron-star GFH[0m
+[36m  INJECT  n=3, h0=1.60e-23, TFFT=4 s, dur=2000 s, f_start=130.13000 Hz, f_ref=124.51546 Hz, k=2.72282e-09[0m
+  RECOVER f_ref=124.75000 Hz, k=2.62476e-09
+[1m[32m  CR=8.16 | distance=2.81 bins[0m
+  2D grid 199 x 75 | quota=149 | selected=149 | CR > 5: 4
+[1m[32mPASSED | Neutron-star GFH[0m
+[36m  INJECT  n=5, h0=3.20e-23, TFFT=4 s, dur=2000 s, f_start=130.13000 Hz, f_ref=124.73835 Hz, k=1.60792e-13[0m
+  RECOVER f_ref=124.75000 Hz, k=1.63103e-13
+[1m[32m  CR=32.70 | distance=1.40 bins[0m
+  2D grid 199 x 100 | quota=199 | selected=199 | CR > 5: 38
+[1m[32mPASSED | Neutron-star GFH[0m
+[36m  INJECT  n=7, h0=1.60e-23, TFFT=4 s, dur=2000 s, f_start=130.13000 Hz, f_ref=124.93928 Hz, k=9.49531e-18[0m
+  RECOVER f_ref=125.00000 Hz, k=9.53636e-18
+[1m[32m  CR=11.62 | distance=0.61 bins[0m
+  2D grid 199 x 132 | quota=262 | selected=262 | CR > 5: 9
+[1m[32mPASSED | PBH SFDB[0m
+  fixed synthetic | pbh.SFDB09 | 1024 s -> 0.5 s | 1256 short FFTs | Gaussian master, 4 s median long PSD
+[1m[32mPASSED | Newtonian GFH[0m
+[36m  INJECT  n=3.66667, h0=4.80e-23, TFFT=0.5 s, dur=314 s, f_start=71.00000 Hz, f_ref=84.89473 Hz, k=1.04766e-08, Mc=0.09000 Msun[0m
+  RECOVER f_ref=86.00000 Hz, k=1.07867e-08, Mc=0.09159 Msun
+[1m[32m  CR=8.18 | distance=0.82 bins[0m
+  2D grid 47 x 14 | quota=6 | selected=6 | CR > 5: 1
+[1m[32mPASSED | PBH SFDB[0m
+  fixed synthetic | pbh.SFDB09 | 1024 s -> 0.5 s | 1256 short FFTs | Gaussian master, 4 s median long PSD
+[1m[32mPASSED | 3.5PN -> Newtonian GFH[0m
+[36m  INJECT  n=3.66667, h0=4.80e-23, TFFT=0.5 s, dur=314 s, f_start=71.00000 Hz, f_ref=84.73451 Hz, k=1.04766e-08, Mc=0.09000 Msun[0m
+  RECOVER f_ref=86.00000 Hz, k=9.84750e-09, Mc=0.08672 Msun
+[1m[32m  CR=5.15 | distance=1.51 bins[0m
+  2D grid 47 x 14 | quota=6 | selected=6 | CR > 5: 1
+[1m[32mPASSED | CW mono FH[0m
+  f_start=140.003000 Hz | duration=8192 s
+[36m  INJECT  h0=6.40e-24, TFFT=64 s, f_ref=140.0030000 Hz, fdot=0.00000e+00 Hz/s[0m
+  RECOVER f_ref=140.0000000 Hz, fdot=-1.90735e-06 Hz/s
+[1m[32m  CR=24.41 (standard) | distance=1.02 bins[0m
+  Count=124 | noise mu=19.7698, sigma=4.2706
+  GRID 3391 x 25 = 84775 pixels | primary quota=847 | selected=760 (0.896%)
+[1m[32mPASSED | CW fdot FH[0m
+  f_start=140.003000 Hz | duration=8192 s
+[36m  INJECT  h0=6.40e-24, TFFT=64 s, f_ref=139.9538480 Hz, fdot=-1.20000e-05 Hz/s[0m
+  RECOVER f_ref=139.9531250 Hz, fdot=-1.14441e-05 Hz/s
+[1m[32m  CR=20.19 (standard) | distance=0.30 bins[0m
+  Count=106 | noise mu=19.7704, sigma=4.27066
+  GRID 3391 x 25 = 84775 pixels | primary quota=847 | selected=757 (0.893%)
+========================== PyHough scientific summary ==========================
+[32mpassed: 274 | failed: 0 | error: 0 | skipped: 0 | xfailed: 0 | xpassed: 0 | exit: 0[0m
+------------- Signal recovery (physical prediction not evaluated) --------------
+[1mTest / injection                                              | h0      | TFFT | CR    | Distance | Status       [0m
+[32mtest_neutron_star_gfh[n=1] / Neutron-star GFH                 | 3.2e-23 | 4    | 26.62 | 1.73     | PASSED       [0m
+[32mtest_neutron_star_gfh[n=3] / Neutron-star GFH                 | 1.6e-23 | 4    | 8.16  | 2.81     | PASSED       [0m
+[32mtest_neutron_star_gfh[n=5] / Neutron-star GFH                 | 3.2e-23 | 4    | 32.7  | 1.4      | PASSED       [0m
+[32mtest_neutron_star_gfh[n=7] / Neutron-star GFH                 | 1.6e-23 | 4    | 11.62 | 0.61     | PASSED       [0m
+[32mtest_binary_gfh[Newtonian] / Newtonian GFH                    | 4.8e-23 | 0.5  | 15.19 | 0.82     | PASSED       [0m
+[32mtest_binary_gfh[3.5PN] / 3.5PN -> Newtonian GFH               | 4.8e-23 | 0.5  | 12.2  | 0.72     | PASSED       [0m
+[32mtest_cw_fh[mono] / CW mono FH                                 | 6.4e-24 | 64   | 33.48 | 1.02     | PASSED       [0m
+[32mtest_cw_fh[fdot] / CW fdot FH                                 | 6.4e-24 | 64   | 25.44 | 0.3      | PASSED       [0m
+[32mtest_cw_fh[doppler] / CW Doppler FH                           | 6.4e-24 | 1024 | 20.06 | 0.85     | PASSED       [0m
+[33mtest_heterodyne_fh / Before heterodyning                      | 6.4e-24 | 4    | 4.31  | 0.58     | EXPECTED MISS[0m
+[32mtest_heterodyne_fh / Heterodyne FH                            | 6.4e-24 | 8    | 5.42  | 1        | PASSED       [0m
+[32mtest_gfh_numerical_regression[n1] / Neutron-star GFH          | 3.2e-23 | 4    | 26.62 | 1.73     | PASSED       [0m
+[32mtest_gfh_numerical_regression[n3] / Neutron-star GFH          | 1.6e-23 | 4    | 8.16  | 2.81     | PASSED       [0m
+[32mtest_gfh_numerical_regression[n5] / Neutron-star GFH          | 3.2e-23 | 4    | 32.7  | 1.4      | PASSED       [0m
+[32mtest_gfh_numerical_regression[n7] / Neutron-star GFH          | 1.6e-23 | 4    | 11.62 | 0.61     | PASSED       [0m
+[32mtest_gfh_numerical_regression[0PN] / Newtonian GFH            | 4.8e-23 | 0.5  | 8.18  | 0.82     | PASSED       [0m
+[32mtest_gfh_numerical_regression[3.5PN] / 3.5PN -> Newtonian GFH | 4.8e-23 | 0.5  | 5.15  | 1.51     | PASSED       [0m
+[32mtest_fh_numerical_regression[mono] / CW mono FH               | 6.4e-24 | 64   | 24.41 | 1.02     | PASSED       [0m
+[32mtest_fh_numerical_regression[fdot] / CW fdot FH               | 6.4e-24 | 64   | 20.19 | 0.3      | PASSED       [0m
+---------------------- Independent count / CR calibration ----------------------
+[1mTest / model                                                          | Expected PDF / PMF            | Statistic | Predicted | Measured  | Difference   | Status[0m
+[32mtest_fh_noise_count_calibration / median Monte Carlo                  | Binomial                      | Count     | 3.712     | 3.694     | -0.48%       | PASSED[0m
+[32mtest_fh_noise_count_calibration / median Monte Carlo                  | Standardized Binomial         | CR        | 0         | -0.009663 | -0.00966 abs | PASSED[0m
+[32mtest_fh_noise_count_calibration / median Monte Carlo                  | Binomial                      | Variance  | 3.425     | 3.495     | +2.05%       | PASSED[0m
+[32mtest_fh_on_grid_signal_calibration / median Monte Carlo               | Poisson-binomial              | Count     | 31.6      | 31.59     | -0.04%       | PASSED[0m
+[32mtest_fh_on_grid_signal_calibration / median Monte Carlo               | Standardized Poisson-binomial | CR        | 15.12     | 15.11     | -0.04%       | PASSED[0m
+[32mtest_fh_on_grid_signal_calibration / median Monte Carlo               | Poisson-binomial              | Variance  | 9.684     | 9.782     | +1.01%       | PASSED[0m
+[32mtest_fh_off_grid_signal_calibration / median Monte Carlo              | Poisson-binomial              | Count     | 20.05     | 20.11     | +0.29%       | PASSED[0m
+[32mtest_fh_off_grid_signal_calibration / median Monte Carlo              | Standardized Poisson-binomial | CR        | 8.808     | 8.839     | +0.35%       | PASSED[0m
+[32mtest_fh_off_grid_signal_calibration / median Monte Carlo              | Poisson-binomial              | Variance  | 6.997     | 6.964     | -0.47%       | PASSED[0m
+[32mtest_gfh_signal_count_calibration / median Monte Carlo                | Poisson-binomial              | Count     | 31.87     | 32.05     | +0.55%       | PASSED[0m
+[32mtest_gfh_signal_count_calibration / median Monte Carlo                | Standardized Poisson-binomial | CR        | 15.15     | 15.25     | +0.62%       | PASSED[0m
+[32mtest_gfh_signal_count_calibration / median Monte Carlo                | Poisson-binomial              | Variance  | 9.769     | 9.73      | -0.40%       | PASSED[0m
+[32mtest_strain_amplitude_predicts_number_count_and_cr / known PSD strain | Binomial                      | Count     | 4840      | 4780      | -1.24%       | PASSED[0m
+[32mtest_strain_amplitude_predicts_number_count_and_cr / known PSD strain | Standardized Binomial         | CR        | 135.9     | 133.8     | -1.53%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0                   | Binomial                      | Count     | 1.154e+04 | 1.15e+04  | -0.30%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0                   | Standardized Binomial         | CR        | 268.3     | 267.4     | -0.35%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0.125               | Binomial                      | Count     | 1.105e+04 | 1.112e+04 | +0.64%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0.125               | Standardized Binomial         | CR        | 255.4     | 257.2     | +0.74%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0.25                | Binomial                      | Count     | 9632      | 9668      | +0.37%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0.25                | Standardized Binomial         | CR        | 217.3     | 218.3     | +0.44%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0.375               | Binomial                      | Count     | 7458      | 7432      | -0.35%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0.375               | Standardized Binomial         | CR        | 159.1     | 158.5     | -0.44%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0.5                 | Binomial                      | Count     | 5010      | 5102      | +1.84%       | PASSED[0m
+[32mtest_off_bin_peak_count_and_cr / known PSD offset 0.5                 | Standardized Binomial         | CR        | 93.64     | 96.1      | +2.63%       | PASSED[0m
+----------------------------- Noise distributions ------------------------------
+[1mConfiguration        | Expected            | Mean   | Std   | KS    | Status[0m
+[32mshort median         | Exp(1), approximate | 0.996  | 1.055 | 0.025 | PASSED[0m
+[32mstored CW            | Exp(1)              | 1      | 0.999 | 0.001 | PASSED[0m
+[32mwhite replacement    | Exp(1)              | 1.001  | 1.003 | 0.001 | PASSED[0m
+[32mGFH noise background | N(0,1), approximate | -0.027 | 1.024 | 0.035 | PASSED[0m
+[32mFH noise background  | N(0,1), approximate | -0.003 | 1.006 | 0.06  | PASSED[0m
+[33mCount/CR calibration checks moments, not full PMF goodness of fit.[0m
+[33mPhysical amplitude-to-CR predictions for full injections and 1% map FAP: not evaluated.[0m
+JSON report: /Users/andrewmiller/Desktop/China/gwosc/pyhough/pytest_scientific_summary.json
+[32m======================= [32m[1m274 passed[0m[32m in 200.08s (0:03:20)[0m[32m ========================[0m
