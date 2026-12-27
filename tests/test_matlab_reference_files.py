@@ -15,6 +15,9 @@ def test_matlab_reference_files():
     for sfdb in os.getenv("PYHOUGH_MATLAB_SFDB", "").split(os.pathsep):
         if sfdb:
             args.extend(["--sfdb-reference", sfdb])
+    for fixture in os.getenv("PYHOUGH_MATLAB_INJECTION", "").split(os.pathsep):
+        if fixture:
+            args.extend(["--injection-reference", fixture])
     if os.getenv("PYHOUGH_MATLAB_REQUIRE_FULL") == "1":
         args.append("--require-full-sfdb")
     assert main(args) == 0

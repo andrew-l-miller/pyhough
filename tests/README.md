@@ -136,3 +136,21 @@ Without environment variables the test is skipped, so normal CI is unchanged.
 A strict mismatch returns a nonzero exit code; diagnostics never suppress
 failures. Actual eligible FFT frequencies are used for the background rather
 than the nominal template-grid samples.
+
+
+### Physical Newtonian PBH reference injection
+Run MATLAB's ex_pbh_matlab_injection_reference (requires its reference export
+patch) and use the resulting injected H_pm/H_hm files, the original noise-only
+master SFDB reference files, and both PBH_injection_*.mat snapshots.
+Specify --injection-reference once per snapshot, in addition to the matching
+--sfdb-reference arguments. The same regression checks short noise FFTs,
+then independently renders each in-search injected band with physical h0,
+the absolute search reference epoch, the MATLAB phase convention, and its
+explicit SFDB strain scaling. Snapshot comparisons verify intermediate traces.
+The test does not use MATLAB's injected SFT as Python input.
+Use PYHOUGH_MATLAB_INJECTION (OS path-separated snapshots) for pytest.
+
+This compatibility path is limited to ungated Newtonian PBHs, method A,
+and the historical downsampled MATLAB convention (including no PBH Doppler
+phase). Existing production provider defaults are unchanged pending real
+fixture validation; PN/gating and general injection conventions are not tested.
