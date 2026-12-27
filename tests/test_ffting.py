@@ -261,3 +261,9 @@ def test_gap_before_live_sft_still_recovers_injection(monkeypatch):
     assert np.all(power[:, 0] == 0)
     np.testing.assert_allclose(abs(with_signal[f == 12, 1:] - base[f == 12, 1:]),
                                0.3 * len(f), rtol=1e-11)
+
+
+def test_matlab_frequency_band_half_bin_rounding():
+    k1, k2, fr1, fr2, *_ = fft.get_sft_sps_and_f_inds(71, 169, 1024, 2, 1, 1)
+    assert (k1, k2, fr1, fr2) == (35, 85, 70, 168)
+    np.testing.assert_array_equal(np.arange(1024)[k1:k2]*2, np.arange(70, 170, 2))

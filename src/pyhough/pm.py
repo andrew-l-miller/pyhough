@@ -82,7 +82,8 @@ def python_plot_triplets(x, y, z, marker, label='', flag_logx=0, flag_logy=0, fl
     return fig, ax
 
 
-def make_peakmap_from_spectrogram(alltimes,freqs,normalized_power,threshold=3):
+def make_peakmap_from_spectrogram(alltimes,freqs,normalized_power,threshold=3, *, include_edges=False):
+    """Build a peakmap; optionally use MATLAB's one-sided band-edge maxima."""
     Ntts = len(alltimes)
     freqs_new = []
     times_new = []
@@ -90,7 +91,7 @@ def make_peakmap_from_spectrogram(alltimes,freqs,normalized_power,threshold=3):
     index = [0]
     num_peaks = 0
     for t in range(Ntts):
-        inds_above_thr = np.array(select_local_max(normalized_power[:,t],threshold))
+        inds_above_thr = np.array(select_local_max(normalized_power[:,t],threshold, include_edges=include_edges))
         num_peaks = num_peaks + len(inds_above_thr)
         index.extend([num_peaks])
         if inds_above_thr.shape[0] == 0:
@@ -122,14 +123,18 @@ def remove_doppler_from_peakmap(times_new,freqs_new,index,vec_n,vs,Nts):
     return freqs_undop
 
 
-def select_local_max(pows,threshold):
+def select_local_max(pows,threshold, *, include_edges=False):
 
     peaks_index = list()
+    if include_edges and len(pows) >= 2 and pows[0] > threshold and pows[0] > pows[1]:
+        peaks_index.append(0)
     for eqpow in range(1,len(pows)-1):
         if pows[eqpow]>threshold:
             if pows[eqpow]>pows[eqpow+1]:
                 if pows[eqpow]>pows[eqpow-1]:
                     peaks_index.append(eqpow)
+    if include_edges and len(pows) >= 2 and pows[-1] > threshold and pows[-1] > pows[-2]:
+        peaks_index.append(len(pows)-1)
     return peaks_index
 
 def remove_doppler_from_spectrogram_and_local_max_thresh(alltimes,freqs,normalized_power,vec_n,vs,threshold=3):

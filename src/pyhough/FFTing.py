@@ -636,7 +636,7 @@ def get_sft_sps_and_f_inds(minf,maxf, nsamp,dfr, red,dsfact):
     k1 = int(np.floor(minf / dfr + 0.0001))
     fr1 = k1 * dfr
     
-    k2 = int(np.round(maxf / dfr)) - 1  # Subtract 1 for 0-based indexing
+    k2 = int(np.floor(maxf / dfr + 0.5)) - 1  # MATLAB round for nonnegative frequencies
     
     if dsfact > 1:
         if k2 > nsamp - 1:  # Adjust for 0-based indexing

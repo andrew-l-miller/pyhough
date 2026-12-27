@@ -181,3 +181,21 @@ def test_stats_match_actual_frequency_bins_with_gaps(n):
         mu, st = method(job["gridx"], k, param, tfft, info, 60000.0, live.astype(float))
         np.testing.assert_array_equal(mu.T, counts)
         np.testing.assert_array_equal(st, 0.0)
+
+def test_pbh_reference_epoch_one_opportunity_per_bin():
+    # The real O4a comparison had an SFT exactly at the GFH epoch.
+    # Every bin must get one opportunity even for nonzero chirp slopes.
+    f = np.arange(71., 170., 2.)
+    n = 11 / 3
+    epoch = 60088.72053240741
+    k = np.geomspace(7e-9, 1.2e-8, 14)
+    x = np.sort(f ** (1 - n))[:-1]
+    info = {"tim": np.array([epoch]), "freq_band": [71., 169.], "freqs": f}
+    args = (0.5, info, epoch, np.array([0.28]))
+    for func, exponent in [
+        (gfh.vary_p0_hfdf_compute_mu_sigma_nonuni_grids, n),
+        (gfh.FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids, n - 1),
+    ]:
+        mu, st = func(x, k, exponent, *args)
+        np.testing.assert_allclose(mu, 0.28, rtol=0, atol=1e-15)
+        np.testing.assert_allclose(st**2, 0.28 * 0.72, rtol=0, atol=1e-15)

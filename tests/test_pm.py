@@ -100,3 +100,18 @@ def test_sky_coordinate_units():
     np.testing.assert_allclose(
         pm.astro2rect([np.pi / 2, 0.0], 1), [0, 1, 0], atol=1e-15
     )
+
+
+def test_matlab_band_edge_peakmap():
+    # Strict one-sided edge maxima, no threshold equality or plateau peaks.
+    t = np.arange(3.)
+    f = np.arange(70., 80., 2.)
+    spec = np.array([[5., 3., 4.], [1., 1., 4.], [4., 0., 0.],
+                     [0., 1., 1.], [6., 3., 0.]])
+    times, freqs, powers, index = pm.make_peakmap_from_spectrogram(
+        t, f, spec, threshold=3, include_edges=True)
+    np.testing.assert_array_equal(times, [0., 0., 0.])
+    np.testing.assert_array_equal(freqs, [70., 74., 78.])
+    np.testing.assert_array_equal(powers, [5., 4., 6.])
+    assert index == [0, 3, 3, 3]
+    assert pm.select_local_max(spec[:, 0], 3) == [2]

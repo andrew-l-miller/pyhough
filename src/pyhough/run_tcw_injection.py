@@ -102,6 +102,16 @@ def parse_args(argv=None, trials=None, default_trial="cli"):
     )
 
     parser.add_argument(
+        "--psd-method", choices=["median", "ar"], default="median",
+        help="Short-FFT spectral estimator; ar corresponds to MATLAB method A.",
+    )
+
+    parser.add_argument(
+        "--include-band-edges", action=argparse.BooleanOptionalAction, default=False,
+        help="Use MATLAB's one-sided local maxima at the edges of a cropped band.",
+    )
+
+    parser.add_argument(
         "--fap",
         type=float,
         default=1e-3,
@@ -275,6 +285,10 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
     white_noise = args.white_noise
     downsamp = args.downsamp
     band = args.band
+    psd_method = getattr(args, "psd_method", "median")
+    include_edges = getattr(args, "include_band_edges", False)
+    if include_edges and not (band or downsamp):
+        raise ValueError("--include-band-edges requires --band or --downsamp")
     plot = args.plot
     gfh_nonuni = args.gfh_nonuni
 
@@ -408,7 +422,7 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
                 #     sft,sps = FFTing.sub_whitenoise(lfft,sfdb_head)
 
 
-                times,freqs,FFTs, SPSs, tf_map = FFTing.change_FFT_length(sft,sfdb_head,new_tfft,minf,maxf,inj,fft_index,downsamp,band,white_noise,sour_to_het=sour_to_het)
+                times,freqs,FFTs, SPSs, tf_map = FFTing.change_FFT_length(sft,sfdb_head,new_tfft,minf,maxf,inj,fft_index,downsamp,band,white_noise,sour_to_het=sour_to_het,psd_method=psd_method)
                 if fft_index == 0:
                     whole_map = tf_map.copy()
                 else:
@@ -427,10 +441,11 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
 
 
     ### Create peakmap
-    pm_times,pm_freqs,pm_pows,index = pm.make_peakmap_from_spectrogram(allt0s,freqs,whole_map,threshold)
+    pm_times,pm_freqs,pm_pows,index = pm.make_peakmap_from_spectrogram(
+        allt0s,freqs,whole_map,threshold,include_edges=include_edges)
 
-    # Only interior frequency bins are eligible for local-maximum selection.
-    sample_freqs = freqs[1:-1]
+    # Count exactly the bins eligible for local-maximum selection.
+    sample_freqs = freqs if include_edges else freqs[1:-1]
     if band or downsamp:
         in_band = np.ones(pm_freqs.size, dtype=bool)
     else:

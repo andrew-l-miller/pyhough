@@ -6,7 +6,7 @@ from pyhough import cand_sel, gfh, physics
 def test_robust_statistics_with_outlier():
     y = np.array([1.0, 2.0, 3.0, 4.0, 100.0])
     out = cand_sel.robstat(y, [0.25, 0.5])
-    np.testing.assert_allclose(out, [3.0, 1 / 0.6745, 2.0, 4.0, 3.0, 3.0])
+    np.testing.assert_allclose(out, [3.0, 1 / 0.6745, 1.75, 28.0, 3.0, 3.0])
 
 
 @pytest.fixture
@@ -105,3 +105,22 @@ def test_chirp_mass_parameter_sign(candidate_map, selector):
     assert best[3] == j["gridk"][1]
     assert physics.calc_mc_with_k(best[3]) == pytest.approx(masses[1])
     assert best[14] == pytest.approx(best[3] * best[13] ** j["n"])
+
+def test_matlab_strip_rounding_at_half_integer():
+    # 49 x bins and 10 strips: MATLAB's 1-based boundary 25.5
+    # rounds to 26 (zero-based 25); NumPy rint(24.5) gives 24.
+    n = 11 / 3
+    f = np.arange(71., 170., 2.)
+    k = physics.calc_k(np.array([0.07, 0.08, 0.09]))
+    job = gfh.make_hm_job_struct(71., 169., 0.5, 314., n, 0.5, k, 60000.)
+    edges = np.sort(f ** (1 - n))
+    job.update(gridx=edges[:-1], dx=np.diff(edges))
+    y = np.repeat(np.arange(1., 50.)[:, None], len(k), axis=1)
+    _, diagnostics = cand_sel.select_cands_transients_nonuni(y, job, 10)
+    ix = [0, 5, 10, 15, 20, 25, 29, 34, 39, 44, 49]
+    expected = [
+        cand_sel.robstat(y[ix[max(i-1, 0)]:ix[min(i+2, 10)], 0])[:2]
+        for i in range(10)
+    ]
+    np.testing.assert_allclose(diagnostics["robmed"], np.array(expected)[:, 0])
+    np.testing.assert_allclose(diagnostics["robstd"], np.array(expected)[:, 1])

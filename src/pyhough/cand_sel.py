@@ -30,9 +30,10 @@ def robstat(x,p=0.01):
     sig = np.median(np.abs(x - med)) / 0.6745
 
     out = [med, sig]
+    # MATLAB prctile uses plotting positions (i - 0.5) / N.
     for pi in p_arr:
-        out.append(np.percentile(x, 100.0 * pi))
-        out.append(np.percentile(x, 100.0 * (1.0 - pi)))
+        out.append(np.percentile(x, 100.0 * pi, method="hazen"))
+        out.append(np.percentile(x, 100.0 * (1.0 - pi), method="hazen"))
     return np.asarray(out, dtype=float)
 
 def select_cands_transients_nonuni(
@@ -170,8 +171,9 @@ def select_cands_transients_nonuni(
         raise ValueError("kcand must be positive")
     df = N / kcand
     # MATLAB: ix=round(1:df:N); ix=[ix N+1];
-    # In Python 0-based, we build boundaries in [0..N]
-    ix = np.rint(np.arange(0, N, df)).astype(int)
+    # Round positive 1-based indices half-up, as MATLAB does, then
+    # convert to zero-based indices. np.rint uses ties-to-even.
+    ix = np.floor(1.0 + np.arange(kcand) * df + 0.5).astype(int) - 1
     if ix.size == 0 or ix[0] != 0:
         ix = np.concatenate([[0], ix])
     if ix[-1] != N:
