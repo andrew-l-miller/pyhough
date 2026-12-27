@@ -1,6 +1,5 @@
-matplotlib==3.5.2
-numba==0.60.0
-numpy==1.23.5
-scipy==1.9.1
-gwosc-cw
+matplotlib
 numba
+numpy
+scipy
+gwosc-cw

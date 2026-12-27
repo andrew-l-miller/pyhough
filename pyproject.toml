@@ -17,6 +17,7 @@ dependencies = [
     "matplotlib",
     "gwosc-cw",
     "numba",
+    "scipy",
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
