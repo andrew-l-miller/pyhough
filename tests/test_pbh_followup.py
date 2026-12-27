@@ -186,3 +186,45 @@ def test_injection_grid_cross_only_recovery_and_early_exit():
     out=fu.replay_injection_grid(np.array([[6.,8],[7,9]]),np.zeros((2,2),bool),5)
     assert out["passed"] and not out["used_cross"]
     np.testing.assert_array_equal(out["evaluated"],[True,False])
+
+
+def test_band_clipping_and_full_duration():
+    s=source()
+    s["kn"]=1/((s["n"]-1)*s["f0"]**(s["n"]-1)*300)
+    s["df0"]=s["kn"]*s["f0"]**s["n"]
+    assert fu.followup_config(s)["dur"]==s["dur"]
+    assert fu.followup_config(s,injection_source=s)["dur"]==s["dur"]
+    s["kn"]=1/((s["n"]-1)*s["f0"]**(s["n"]-1)*40)
+    s["df0"]=s["kn"]*s["f0"]**s["n"]
+    cfg=fu.followup_config(s)
+    injected_cfg=fu.followup_config(s,injection_source=s)
+    assert 157<cfg["dur"]<197
+    assert cfg["dur"]==injected_cfg["dur"]
+    assert cfg["epoch"]==injected_cfg["epoch"]==s["pepoch"]
+    np.testing.assert_allclose(cfg["ref_perc_time"]*cfg["dur"],157.)
+    assert cfg["sd"][1]==1/(cfg["dur"]*cfg["tfft"])
+    # Unequal detector clipping must not shift the common Hough epoch.
+    h=dict(s,kn=s["kn"]/2,df0=s["df0"]/2)
+    hcfg=fu.followup_config(h)
+    assert hcfg["dur"]>cfg["dur"] and hcfg["epoch"]==cfg["epoch"]
+    # No usable SFT before band exit; do not read data.
+    s["pepoch"]=time_conversions.gps2mjd(s["tstart"]-40)
+    s["fepoch"]=s["pepoch"]
+    np.testing.assert_raises(fu.HeterodyneWindowError,fu.followup_config,s)
+    def forbidden_loader(*args):
+        raise AssertionError("Invalid template must not read data")
+    result=fu.followup_pair(s,s,forbidden_loader,uncertainty=False)[0]
+    assert result["veto"] and result["no_coin"]
+    result=fu.followup_injection_grid(s,s,forbidden_loader,
+                                      injection_source=s,uncertainty=False)
+    assert not result["passed"] and result["no_coins"].all()
+
+
+def test_actual_sft_samples_cross_coalescence():
+    s=source()
+    s["pepoch"]=time_conversions.gps2mjd(s["tstart"])
+    s["kn"]=1/((s["n"]-1)*s["f0"]**(s["n"]-1)*.5)
+    assert np.all(np.isfinite(fu.heterodyne_short_sft(
+        np.ones(10,complex),s,s["tstart"],.01)))
+    np.testing.assert_raises(fu.HeterodyneCoalescenceError,
+        fu.heterodyne_short_sft,np.ones(100,complex),s,s["tstart"],.01)

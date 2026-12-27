@@ -55,139 +55,49 @@ def simulate_cbc_pn(tt, m1, m2, t_c, h0, order=3.5):
 
 
 def cbc_calc_pn_freq(m1, m2, tau, order=3.5):
+    """Strictly truncated nonspinning TaylorT3 GW frequency (MATLAB convention).
+
+    Component masses are in solar masses, tau in seconds to formal
+    coalescence. Return (frequency, Newtonian frequency, absolute difference)
+    in Hz. Re-expand x**(3/2) and retain only terms through the specified
+    order: 0, 1, 1.5, 2, 2.5, 3 or 3.5.
     """
-
-    Parameters
-    ----------
-    m1, m2 : float or array-like
-        Component masses in solar masses.
-    tau : float or array-like
-        Seconds to merger (tc - t), same shape/broadcastable with m1, m2.
-    order : float
-        PN order in {1, 1.5, 2, 2.5, 3, 3.5}.
-    consts : Constants
-        Physical constants container.
-
-    Returns
-    -------
-    fgw : ndarray
-        PN GW frequency (Hz).
-    fgw_0pn : ndarray
-        Leading-order (0PN) GW frequency (Hz).
-    df : ndarray
-        abs(fgw - fgw_0pn) (Hz).
-    """
-    
-    cc = physics.constants()
-    c = cc['c']
-    G = cc['G']
-    Msun = cc['Msun']
-
-    m1 = np.asarray(m1, dtype=float)
-    m2 = np.asarray(m2, dtype=float)
-    tau = np.asarray(tau, dtype=float)
+    order = float(order)
+    if order not in (0, 1, 1.5, 2, 2.5, 3, 3.5):
+        raise ValueError("order must be one of {0, 1, 1.5, 2, 2.5, 3, 3.5}")
+    m1,m2,tau = (np.asarray(v,float) for v in (m1,m2,tau))
     if np.any(~np.isfinite(tau)) or np.any(tau <= 0):
         raise ValueError("tau (seconds to merger) must be finite and strictly positive")
+    if any(np.any(~np.isfinite(m) | (m <= 0)) for m in (m1,m2)):
+        raise ValueError("Component masses must be finite and strictly positive")
 
-    m = m1 + m2
-    nu = (m1 * m2) / (m ** 2)  # symmetric mass ratio
+    const = physics.constants()
+    c,G,Msun = const["c"],const["G"],const["Msun"]
+    M = (m1+m2)*Msun
+    nu = m1*m2/(m1+m2)**2
+    theta = nu*c**3/(5*G*M)*tau
+    u = theta**(-1/8)
+    f0 = c**3/(8*np.pi*G*M)*u**3
 
-    # theta = nu*c^3/(5*G*m*Msun) * tau
-    theta = nu * c**3 / (5.0 * G * m * Msun) * tau
+    # Coefficients of the PN expansion of x(theta).
+    a2 = 743/4032 + 11*nu/48
+    a3 = -np.pi/5
+    a4 = 19583/254016 + 24401*nu/193536 + 31*nu**2/288
+    a5 = np.pi*(-11891/53760 + 109*nu/1920)
+    a6 = (-10052469856691/6008596070400 + np.pi**2/6
+          + 107*0.577215664901533/420 - 107*np.log(theta/256)/3360
+          + (3147553127/780337152 - 451*np.pi**2/3072)*nu
+          - 15211*nu**2/442368 + 25565*nu**3/331776)
+    a7 = np.pi*(-113868647/433520640 - 31821*nu/143360 + 294941*nu**2/3870720)
 
-    C = 0.577215664901533  # Euler-Mascheroni gamma
-
-    PN_0 = 1.0
-    PN_1 = 0.0
-    PN_1_5 = 0.0
-    PN_2 = 0.0
-    PN_2_5 = 0.0
-    PN_3 = 0.0
-    PN_3_5 = 0.0
-
-    # Helper powers
-    theta_m1_4 = theta ** (-1.0 / 4.0)
-    theta_m3_8 = theta ** (-3.0 / 8.0)
-    theta_m1_2 = theta ** (-1.0 / 2.0)
-    theta_m5_8 = theta ** (-5.0 / 8.0)
-    theta_m3_4 = theta ** (-3.0 / 4.0)
-    theta_m7_8 = theta ** (-7.0 / 8.0)
-
-    # MATLAB uses exact == comparisons on doubles; in Python be tolerant
-    def _is(x, y, tol=1e-12):
-        return abs(x - y) <= tol
-
-    if _is(order, 1.0):
-        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
-
-    elif _is(order, 1.5):
-        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
-        PN_1_5 = -(1/5) * np.pi * theta_m3_8
-
-    elif _is(order, 2.0):
-        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
-        PN_1_5 = -(1/5) * np.pi * theta_m3_8
-        PN_2 = (19583/254016 + (24401/193536) * nu + (31/288) * nu**2) * theta_m1_2
-
-    elif _is(order, 2.5):
-        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
-        PN_1_5 = -(1/5) * np.pi * theta_m3_8
-        PN_2 = (19583/254016 + (24401/193536) * nu + (31/288) * nu**2) * theta_m1_2
-        PN_2_5 = (-(11891/53760) + (109/1920) * nu) * np.pi * theta_m5_8
-
-    elif _is(order, 3.0):
-        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
-        PN_1_5 = -(1/5) * np.pi * theta_m3_8
-        PN_2 = (19583/254016 + (24401/193536) * nu + (31/288) * nu**2) * theta_m1_2
-        PN_2_5 = (-(11891/53760) + (109/1920) * nu) * np.pi * theta_m5_8
-        PN_3 = (
-            -10052469856691/6008596070400
-            + (1/6) * np.pi**2
-            + (107/420) * C
-            - (107/3360) * np.log(theta/256)
-            + (3147553127/780337152 - (451/3072) * np.pi**2) * nu
-            - (15211/442368) * nu**2
-            + (25565/331776) * nu**3
-        ) * theta_m3_4
-
-    elif _is(order, 3.5):
-        PN_1 = (743/4032 + (11/48) * nu) * theta_m1_4
-        PN_1_5 = -(1/5) * np.pi * theta_m3_8
-        PN_2 = (19583/254016 + (24401/193536) * nu + (31/288) * nu**2) * theta_m1_2
-        PN_2_5 = (-(11891/53760) + (109/1920) * nu) * np.pi * theta_m5_8
-        PN_3 = (
-            -10052469856691/6008596070400
-            + (1/6) * np.pi**2
-            + (107/420) * C
-            - (107/3360) * np.log(theta/256)
-            + (3147553127/780337152 - (451/3072) * np.pi**2) * nu
-            - (15211/442368) * nu**2
-            + (25565/331776) * nu**3
-        ) * theta_m3_4
-        PN_3_5 = (
-            -(113868647/433520640)
-            - (31821/143360) * nu
-            + (294941/3870720) * nu**2
-        ) * np.pi * theta_m7_8
-
-    else:
-        raise ValueError("order must be one of {1, 1.5, 2, 2.5, 3, 3.5}")
-
-    # x = 1/4 * theta^(-1/4) * (sum PN terms)
-    x = 0.25 * theta_m1_4 * (PN_0 + PN_1 + PN_1_5 + PN_2 + PN_2_5 + PN_3 + PN_3_5)
-
-    omegaS = (c**3) / (G * m * Msun) * (x ** (3.0 / 2.0))
-    omega_gw = 2.0 * omegaS
-    fgw = omega_gw / (2.0 * np.pi)
-
-    # 0PN (leading order)
-    x_0pn = 0.25 * theta_m1_4
-    omegaS_0pn = (c**3) / (G * m * Msun) * (x_0pn ** (3.0 / 2.0))
-    omega_gw_0pn = 2.0 * omegaS_0pn
-    fgw_0pn = omega_gw_0pn / (2.0 * np.pi)
-
-    df = np.abs(fgw - fgw_0pn)
-    return fgw, fgw_0pn, df
-
-
-
+    # Re-expansion of x**(3/2), not the untruncated power of a PN polynomial.
+    coefficients = (1.5*a2, 1.5*a3, 1.5*a4+3/8*a2**2,
+                    1.5*a5+3/4*a2*a3,
+                    1.5*a6+3/4*a2*a4+3/8*a3**2-a2**3/16,
+                    1.5*a7+3/4*a2*a5+3/4*a3*a4-3/16*a2**2*a3)
+    correction = np.zeros_like(f0)
+    for power, coefficient in enumerate(coefficients,2):
+        if order >= power/2:
+            correction += coefficient*u**power
+    f = f0 + f0*correction
+    return f, f0, np.abs(f-f0)

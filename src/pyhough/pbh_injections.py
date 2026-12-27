@@ -1,4 +1,4 @@
-"""Explicit compatibility mode for MATLAB's Newtonian PBH band injection.
+"""Explicit compatibility mode for MATLAB's PBH band injection.
 
 The legacy SFDB stores strain scaled by 1e20; its short FFT convention is
 Python's internal sqrt(2)*FFT divided by sqrt(2). This module deliberately
@@ -6,15 +6,16 @@ does not change the existing injection providers' amplitude conventions.
 """
 import numpy as np
 from pyhough import FFTing, inject, provider_injections, time_conversions
+from pyhough.pbh_pn import pn_frequency_amplitude
 
 
 class MatlabPBHInjection:
-    """Reproduce the method-A downsampled Newtonian injection.
+    """Reproduce the method-A downsampled PBH injection.
 
     The source is the saved MATLAB struct with physical h0. The signal uses
     the search start for its phase clock, as in inject_power_law_signal.m.
-    This scope excludes PN, time gating and Doppler phase (the MATLAB PBH
-    branch sets ph2=0). It is not a general replacement for other providers.
+    Explicit PN sources use their own epoch and optional band-exit gate.
+    Doppler phase is excluded (the MATLAB PBH branch sets ph2=0). It is not a general replacement for other providers.
     """
     def __init__(self, source, gps_start, freqs, band, dt, detector, *, strain_scale=1e20):
         self.source = source
@@ -23,8 +24,13 @@ class MatlabPBHInjection:
         self.freqs = np.asarray(freqs, dtype=float)
         self.band = np.asarray(band, dtype=float)
         self.strain_scale = float(strain_scale)
-        if not np.isclose(source["n"], 11/3) or source.get("PN_order", 0) or "signal_duration" in source:
-            raise ValueError("Only ungated Newtonian PBH injection is supported")
+        if not np.isclose(source["n"], 11/3):
+            raise ValueError("Only PBH inspiral injection is supported")
+        self.pn = bool(source.get("PN_order", 0) or "signal_duration" in source)
+        if self.pn:
+            if not all(k in source for k in ("tau_PN", "m1", "m2", "PN_order")):
+                raise ValueError("Initialize PN source before injection")
+            self.start_mjd = float(source["t00"])
         if abs(float(source["t00"])-self.start_mjd)*86400 > 2e-6:
             raise ValueError("Source epoch must equal the search epoch")
         if detector not in ("H", "L", "H1", "L1"):
@@ -52,9 +58,16 @@ class MatlabPBHInjection:
         tt = ((mjd-self.start_mjd)*86400
               + self.sample_dt*np.arange(len(self.freqs))
               + time_conversions.tdt2tdb(mjd))
-        amps, freq = self.provider(tt, 0, None)
-        if not np.all(np.isfinite(freq)) or np.max(freq) >= self.band[1]:
-            raise ValueError("Reference track reaches band exit; gated injection not yet supported")
+        if self.pn:
+            amps, freq = pn_frequency_amplitude(tt, self.source)
+            if "signal_duration" in self.source:
+                amps = np.where((freq >= self.band[0]) & (freq <= self.band[1]), amps, 0.)
+            elif np.max(freq) >= self.band[1]:
+                raise ValueError("Initialize PN source with a band-exit gate")
+        else:
+            amps, freq = self.provider(tt, 0, None)
+            if not np.all(np.isfinite(freq)) or np.max(freq) >= self.band[1]:
+                raise ValueError("Reference track reaches band exit; initialize a gated 0PN source")
         amps = amps*self.strain_scale
         st = (time_conversions.gmst(mjd) + self.sample_dt*np.arange(len(tt))
               * (86400.0/86164.09053083288)/3600)

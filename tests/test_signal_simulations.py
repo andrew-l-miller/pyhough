@@ -56,7 +56,7 @@ def test_exponential_spindown():
     np.testing.assert_allclose(a / H0, (f / 100) ** 2)
 
 
-@pytest.mark.parametrize("order", [1, 1.5, 2, 2.5, 3, 3.5])
+@pytest.mark.parametrize("order", [0, 1, 1.5, 2, 2.5, 3, 3.5])
 @pytest.mark.parametrize("m1,m2", [(0.03, 0.03), (0.1, 0.005)])
 def test_pn_newtonian_limit_mass_exchange_and_monotonicity(order, m1, m2):
     tau = np.array([1e5, 1e4, 1e3, 100.0])
@@ -94,27 +94,29 @@ def test_pn_rejects_nonpositive_time_to_merger(tau):
 
 
 def test_1pn_coefficient_against_published_expression():
-    # Eq. (316), Blanchet, Gravitational Radiation from Post-Newtonian Sources,
-    # https://arxiv.org/abs/1310.1528 . Work with the PN expansion of x
-    # rather than the TaylorT3 frequency expansion: f/f_N=(x/x_N)^(3/2).
+    # Re-expand Eq. (316) for frequency, truncating at 1PN as in MATLAB.
     m1, m2 = 0.1, 0.03
     nu = m1 * m2 / (m1 + m2) ** 2
     theta = np.array([1000.0, 10000.0])
     tau = theta * 5 * 6.67430e-11 * (m1 + m2) * 1.9885e30 / (nu * 299792458.0**3)
     f, fN, _ = sim.cbc_calc_pn_freq(m1, m2, tau, order=1.0)
-    actual = ((f / fN) ** (2 / 3) - 1) * theta**0.25
-    expected = 743 / 4032 + 11 * nu / 48
+    actual = (f / fN - 1) * theta**0.25
+    expected = 1.5*(743 / 4032 + 11 * nu / 48)
     np.testing.assert_allclose(actual, expected, rtol=1e-10)
 
 
 @pytest.mark.parametrize("order", [1.5, 2.0, 2.5, 3.0, 3.5])
 def test_incremental_pn_coefficients_against_published_expression(order):
-    # Same Eq. (316) as above. Differencing adjacent x expansion orders
-    # isolates each coefficient and avoids propagating the known 1PN typo.
+    # Difference successive strictly truncated frequency expansions.
+    # The cross terms below are required by the re-expansion of x**(3/2).
     m1, m2 = 0.1, 0.03
     nu = m1 * m2 / (m1 + m2) ** 2
     theta = np.array([1000.0, 3000.0])
     tau = theta * 5 * 6.67430e-11 * (m1 + m2) * 1.9885e30 / (nu * 299792458.0**3)
+    a2 = 743 / 4032 + 11 * nu / 48
+    a3 = -np.pi / 5
+    a4 = 19583 / 254016 + 24401 * nu / 193536 + 31 * nu**2 / 288
+    a5 = np.pi * (-11891 / 53760 + 109 * nu / 1920)
     expected = {
         1.5: -np.pi / 5,
         2.0: 19583 / 254016 + 24401 * nu / 193536 + 31 * nu**2 / 288,
@@ -133,5 +135,8 @@ def test_incremental_pn_coefficients_against_published_expression(order):
     }[order]
     f, f0, _ = sim.cbc_calc_pn_freq(m1, m2, tau, order)
     prev = sim.cbc_calc_pn_freq(m1, m2, tau, order - 0.5)[0]
-    actual = ((f / f0) ** (2 / 3) - (prev / f0) ** (2 / 3)) * theta ** (order / 4)
-    np.testing.assert_allclose(actual, expected, rtol=1e-9, atol=1e-10)
+    actual = ((f - prev) / f0) * theta ** (order / 4)
+    cross = {1.5: 0, 2.: 3/8*a2**2, 2.5: 3/4*a2*a3,
+             3.: 3/4*a2*a4+3/8*a3**2-a2**3/16,
+             3.5: 3/4*a2*a5+3/4*a3*a4-3/16*a2**2*a3}[order]
+    np.testing.assert_allclose(actual, 1.5*expected+cross, rtol=1e-9, atol=1e-10)

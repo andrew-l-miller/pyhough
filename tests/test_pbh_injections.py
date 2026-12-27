@@ -46,3 +46,22 @@ def test_source_clock_across_master_boundary():
     assert late["fsss"][0] > h["f0"]
     with pytest.raises(ValueError, match="epoch"):
         MatlabPBHInjection(h,gps+1,np.arange(70.,170.,2.),(71,169),1/4096,"H")
+
+
+def test_pn_gated_matlab_fft_and_source_epoch():
+    from pyhough import physics
+    from pyhough.pbh_pn import initialize_pn_source
+    gps=1368983715
+    h=source(gps,k=physics.calc_k(.09))
+    h["mc"]=.09
+    h=initialize_pn_source(h,3.5,1,169)
+    freqs=np.arange(70.,170.,2.)
+    inj=MatlabPBHInjection(h,gps,freqs,(71,169),1/4096,"H")
+    assert np.any(inj.samples(gps+10)["sim"])
+    after=inj.samples(gps+np.ceil(h["signal_duration"])+2)
+    np.testing.assert_array_equal(after["simamps"],0)
+    np.testing.assert_array_equal(after["sim"],0)
+    assert np.isfinite(after["fsss"]).all()
+    # For an explicit bounded source, the phase clock is the source epoch.
+    shifted=MatlabPBHInjection(h,gps+10,freqs,(71,169),1/4096,"H")
+    np.testing.assert_array_equal(shifted.samples(gps+10)["sim"],inj.samples(gps+10)["sim"])

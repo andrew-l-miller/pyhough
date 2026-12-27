@@ -13,6 +13,9 @@ from scipy.special import erfcinv
 
 from pyhough import FFTing, pm, time_conversions
 from pyhough.pbh_injections import MatlabPBHInjection
+from pyhough.pbh_heterodyne import (HeterodyneCoalescenceError, HeterodyneWindowError,
+                                   frequency_track, validate_heterodyne_window,
+                                   band_limited_duration, complete_sft_mask, phase_time)
 
 
 def source_from_candidate(cand, start_gps, band, detector):
@@ -70,35 +73,29 @@ def injection_uncertainty_trials(ls, hs, enabled=True, *, cr_threshold=5.):
         return out
     return make(ls,l),make(hs,h)
 
-def frequency_track(t, f0, k, n):
-    q = 1 - abs(k)*(n-1)*f0**(n-1)*np.asarray(t)
-    if np.any(q <= 0):
-        raise ValueError("Heterodyne track reaches coalescence")
-    return f0*q**(-1/(n-1))
-
-
 def followup_config(source, factor=2., ref_fraction=.5, padding=2., *, injection_source=None):
-    """Retain start and nominal reference epoch, shorten before coalescence."""
+    """Clip only the trailing out-of-band interval; keep the reference epoch."""
     s = source
-    before = s["dur"]*ref_fraction
-    k = abs(s["kn"])
-    tcoal = 1/((s["n"]-1)*k*s["f0"]**(s["n"]-1)) if k else np.inf
-    after = min(s["dur"]*(1-ref_fraction), .95*tcoal)
-    dur = np.floor(before+after)
-    lo, hi = frequency_track([-before,after],s["f0"],k,s["n"])
-    tfft = factor*s["tfft"]
-    if dur <= 0 or tfft <= 0:
-        raise ValueError("Invalid follow-up duration")
-    minf = max(s["minf"], np.floor(lo)-padding)
-    maxf = min(s["maxf"], np.ceil(hi)+padding)
-    if injection_source is not None:
+    requested, tfft = s["dur"], factor*s["tfft"]
+    if requested <= 0 or tfft <= 0 or s["maxf"] <= s["minf"]:
+        raise ValueError("Invalid follow-up configuration")
+    dur = band_limited_duration(s,requested,tfft)
+    validate_heterodyne_window(s,dur)
+    if injection_source is None:
+        tt = phase_time(s,s["tstart"]+np.array([0.,dur]))
+        lo,hi = frequency_track(tt,s["f0"],s["kn"],s["n"])
+        minf = max(s["minf"],np.floor(lo)-padding)
+        maxf = min(s["maxf"],np.ceil(hi)+padding)
+    else:
         minf,maxf = s["minf"],s["maxf"]
     if maxf <= minf:
-        raise ValueError("Empty follow-up band")
+        raise HeterodyneWindowError("Empty follow-up band")
     step = 1/tfft/dur
+    ref_offset = requested*ref_fraction
     return dict(minf=minf,maxf=maxf,dur=dur,df=1/tfft,tfft=tfft,
-                ref_perc_time=before/dur,epoch=float(time_conversions.gps2mjd(
-                    s["tstart"]+dur*(before/dur))), n=s["n"],patch=s["ecl"] if injection_source is None else injection_source["ecl"],
+                ref_perc_time=ref_offset/dur,epoch=float(time_conversions.gps2mjd(
+                    s["tstart"]+ref_offset)),n=s["n"],
+                patch=s["ecl"] if injection_source is None else injection_source["ecl"],
                 frenh=10,sd=np.array([-100*step,step,np.ceil((100*step-(-100*step))/step)]))
 
 
@@ -120,10 +117,13 @@ def rebuild_peakmap(masters, source, config, gps, science, threshold=2.5, *, inj
     selector, allowing data-selection and numerical regressions separately.
     Returns FFT/ASD intermediates in the MATLAB normalization.
     """
+    validate_heterodyne_window(source,config["dur"])
     gps, science = np.asarray(gps).ravel(), np.asarray(science).ravel()
     if not gps.size or gps.size != science.size or np.any(np.diff(gps)<=0):
         raise ValueError("Expected unique SFT starts and one science weight each")
     tfft, lo, hi = config["tfft"], config["minf"], config["maxf"]
+    if not np.all(complete_sft_mask(gps,source["tstart"],config["dur"],tfft)):
+        raise ValueError("Reference contains SFTs outside the follow-up window; regenerate it")
     matches = {}
     for hdr, master in masters:
         h = SimpleNamespace(**hdr) if isinstance(hdr,dict) else hdr
@@ -418,9 +418,12 @@ def followup_injection_grid(ls,hs,load_peakmap,*,injection_source,factor=2.,
     for det,trials in (("L",lt),("H",ht)):
         mm=[]
         for s in trials:
-            cfg=followup_config(s,factor,injection_source=injection_source)
-            p,b=load_peakmap(det,s,cfg)
-            mm.append(followup_map(p,b,s,cfg))
+            try:
+                cfg=followup_config(s,factor,injection_source=injection_source)
+                p,b=load_peakmap(det,s,cfg)
+                mm.append(followup_map(p,b,s,cfg))
+            except HeterodyneWindowError:
+                mm.append(dict(cand2=np.empty((11,0))))
         maps.append(mm)
     scores,no_pair=injection_grid_scores(*maps,lt,ht,factor=factor,distance=distance)
     return dict(scores=scores,no_pair=no_pair,
@@ -436,10 +439,17 @@ def followup_pair(ls,hs,load_peakmap,*,factor=2.,uncertainty=True,science_weight
     results = []
     for l,h in zip(ltr,htr):
         maps = []
-        for det,s in (("L",l),("H",h)):
-            cfg = followup_config(s,factor)
-            p,b = load_peakmap(det,s,cfg)
-            maps.append(followup_map(p,b,s,cfg,science_weights=science_weights))
+        try:
+            for det,s in (("L",l),("H",h)):
+                cfg = followup_config(s,factor)
+                p,b = load_peakmap(det,s,cfg)
+                maps.append(followup_map(p,b,s,cfg,science_weights=science_weights))
+        except HeterodyneWindowError as exc:
+            empty = dict(cand2=np.empty((11,0)))
+            result = evaluate_trial(empty,empty,l,h,len(ltr),factor=factor)
+            result["reason"] = str(exc)
+            results.append(result)
+            continue
         results.append(evaluate_trial(*maps,l,h,len(ltr),factor=factor))
     return results
 
