@@ -314,7 +314,7 @@ def sfdb_detector_velocity(header):
 
 def read_sfdb_velocities(sfdb_files):
     """Read velocities in exactly the same block order as the SFDB data."""
-    from create_sfdbs.read_sfdb import sfdb_read_an_FFT
+    from gwosc_cw.sfdb import sfdb_read_an_FFT
 
     velocities = []
     for path in sfdb_files:

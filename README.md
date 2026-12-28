@@ -33,6 +33,18 @@ The Generalized frequency-Hough transform is implemented, but no Python codes ex
 pip install pyhough
 ```
 
+SFDB and science-segment I/O is provided by the standalone
+[`gwosc-cw`](https://github.com/andrew-l-miller/gwosc) package (import
+`gwosc_cw`, not the official `gwosc` API). For development against local
+checkouts, install both together:
+
+```bash
+python -m pip install -e /path/to/gwosc -e /path/to/pyhough
+```
+
+The updated PyHough requires GWOSC-CW 0.0.2 or later. Publish the GWOSC-CW
+release before publishing a PyHough release using the new imports.
+
 ---
 ## Contributions
 

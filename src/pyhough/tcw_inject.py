@@ -4,8 +4,8 @@ import glob
 # import time
 
 
-from create_sfdbs.read_sfdb import sfdb_read_an_FFT
-from create_sfdbs.convert_sciseg_file import load_sciseg_file,time_in_science
+from gwosc_cw.sfdb import sfdb_read_an_FFT
+from gwosc_cw.segments import load_sciseg_file,time_in_science
 
 from pyhough import pm
 from pyhough import physics

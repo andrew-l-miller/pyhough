@@ -482,7 +482,7 @@ def change_FFT_length(sft,sfdb_head,TFFT,minf,maxf,inj_provider=None,num_orig_FF
 
 
 
-def sub_whitenoise(lfft, normd,normw,ampnoise=7.94e-24):
+def sub_whitenoise(lfft, normd,normw,ampnoise=7.94e-24, *, rng=None, band=None):
     """
     Generate complex white noise SFT (column vector style).
 
@@ -491,11 +491,13 @@ def sub_whitenoise(lfft, normd,normw,ampnoise=7.94e-24):
     lfft : int
         FFT length
     ampnoise : float
-        Noise amplitude scaling
-    header : object
-        Must have attributes:
-            header.normd
-            header.normw
+        Noise amplitude scaling (expected one-sided ASD is sqrt(2)*ampnoise).
+    normd, normw : float
+        FFT normalization factors.
+    rng : numpy.random.Generator, optional
+        Independent reproducible random generator; default uses global RNG.
+    band : slice, optional
+        Crop the generated FFT before estimating its median ASD.
 
     Returns
     -------
@@ -510,7 +512,10 @@ def sub_whitenoise(lfft, normd,normw,ampnoise=7.94e-24):
         (1.0 / np.sqrt(2.0))
     )
 
-    sft = (np.random.randn(lfft) + 1j * np.random.randn(lfft)) * scale
+    draw = np.random.randn if rng is None else rng.standard_normal
+    sft = (draw(lfft) + 1j * draw(lfft)) * scale
+    if band is not None:
+        sft = sft[band]
 
     median_abs = np.median(np.abs(sft))
 

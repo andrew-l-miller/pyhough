@@ -3,8 +3,8 @@ import numpy as np
 import glob
 from pyhough import pm,hm
 
-from create_sfdbs.read_sfdb import sfdb_read_an_FFT
-from create_sfdbs.convert_sciseg_file import load_sciseg_file,time_in_science
+from gwosc_cw.sfdb import sfdb_read_an_FFT
+from gwosc_cw.segments import load_sciseg_file,time_in_science
 
 
 from pyhough.provider_injections import InjContext,provider_cw,provider_sinusoid,provider_sinusoid_drift

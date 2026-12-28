@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from scipy import stats, optimize
 from pyhough import signal_simulations as sim
-from create_sfdbs.read_sfdb import sfdb_read_an_FFT
+from gwosc_cw.sfdb import sfdb_read_an_FFT
 from pyhough import FFTing, cand_sel, gfh, hm, inject, physics, pm, time_conversions
 from pyhough import provider_injections as providers
 

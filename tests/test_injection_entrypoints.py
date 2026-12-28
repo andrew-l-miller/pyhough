@@ -16,13 +16,13 @@ class UnexpectedDataAccess(RuntimeError):
 
 @pytest.mark.parametrize("module", ["run_cw_injection", "run_tcw_injection"])
 def test_injection_module_import_does_not_start_search(monkeypatch, module):
-    from create_sfdbs import convert_sciseg_file
+    from gwosc_cw import segments
 
     def forbid_data_access(*args, **kwargs):
         raise UnexpectedDataAccess("search started during module import")
 
     # Prevent any personal file paths or real detector data from being accessed.
-    monkeypatch.setattr(convert_sciseg_file, "load_sciseg_file", forbid_data_access)
+    monkeypatch.setattr(segments, "load_sciseg_file", forbid_data_access)
     monkeypatch.setattr(Path, "glob", forbid_data_access)
     monkeypatch.setattr(sys, "argv", [module])
     ns = runpy.run_module("pyhough." + module, run_name="pyhough._test_runner")

@@ -111,7 +111,8 @@ def match_candidate_files(directory, duration, lag=0):
 def run_directory(directory, output, duration, lag=0, distance=3):
     """Run one configuration of MATLAB-v7-compatible candidate files.
 
-    Writes a MATLAB-readable COIN file only if coincidences exist. Load
+    Writes a MATLAB-readable COIN file only if coincidences exist and
+    output is not None. Load
     errors/metadata inconsistencies fail loudly rather than losing exposure.
     """
     pairs = match_candidate_files(directory, duration, lag)
@@ -119,7 +120,11 @@ def run_directory(directory, output, duration, lag=0, distance=3):
     metadata = {}
     keys = ("minf", "maxf", "Mcmin", "Mcmax", "TFFT", "run", "which_hough",
             "rootkcand", "fap")
-    for tl, th, lp, hp in pairs:
+    print(f"  {'Matched time windows':<23} : {len(pairs):,}",flush=True)
+    print("\nMatching candidate pairs",flush=True)
+    print("------------------------",flush=True)
+    for i,(tl, th, lp, hp) in enumerate(pairs,1):
+        print(f"  [{i}/{len(pairs)}] L1 GPS {tl:.6f} / H1 GPS {th:.6f}",flush=True)
         l, h = (loadmat(p, simplify_cells=True) for p in (lp, hp))
         for key in keys:
             if not np.array_equal(l[key], h[key]) or (key in metadata and
@@ -130,7 +135,9 @@ def run_directory(directory, output, duration, lag=0, distance=3):
         metadata.update({key: l[key] for key in keys})
         coin = pbh_coincidences(l["cand2"], h["cand2"], distance, l["job_info"])
         if not coin["d"].size:
+            print("    Result: no coincidences", flush=True)
             continue
+        print(f"    Result: {coin['d'].size} coincident pair(s)", flush=True)
         ls, hs = l["Sn_fs"], h["Sn_fs"]
         if not np.array_equal(ls["fss"], hs["fss"]):
             raise ValueError("H/L noise frequency grids differ")
@@ -142,9 +149,15 @@ def run_directory(directory, output, duration, lag=0, distance=3):
         for key in ("where_am_i", "outdir"):
             if key in l:
                 metadata[key] = l[key]
-    print(f"Matched file pairs: {len(pairs)}; times with coincidence: {len(coins)}; "
-          f"candidate pairs: {sum(c['d'].size for c in coins)}")
-    if coins:
+    print("\nCoincidence summary\n-------------------",flush=True)
+    for label,value in (("Time windows processed",len(pairs)),
+                        ("Windows with coincidences",len(coins)),
+                        ("Windows without coins",len(pairs)-len(coins)),
+                        ("Coincident candidate pairs",sum(c["d"].size for c in coins))):
+        print(f"  {label:<27} : {value:,}",flush=True)
+    if pairs:
+        print(f"  {'Coincidence fraction':<27} : {len(coins)/len(pairs):.2%}",flush=True)
+    if coins and output is not None:
         # Structured array => MATLAB struct array, not a cell array.
         arr = np.empty((1, len(coins)), dtype=[(k, object) for k in coins[0]])
         cells = np.empty((1, len(coins)), dtype=object)
@@ -161,6 +174,11 @@ def run_directory(directory, output, duration, lag=0, distance=3):
                 num_coin_files=len(pairs), N_pairs_to_test=len(pairs),
                 num_coincidence_times=len(coins), num_no_coin=len(pairs)-len(coins),
                 num_load_errors=0), long_field_names=True)
+        print("  Output status               : COIN file saved",flush=True)
+    elif output is None:
+        print("  Output status               : NO FILES SAVED",flush=True)
+    else:
+        print("  Output status               : No COIN file written",flush=True)
     return coins
 
 
