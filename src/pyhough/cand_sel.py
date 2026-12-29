@@ -6,6 +6,20 @@ from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from matplotlib.patches import ConnectionPatch
 
 
+def critical_ratio(counts, mu, st):
+    """Analytic Hough CR; undefined pixels are NaN, never zero or infinity."""
+    counts, mu, st = (np.asarray(a, dtype=float) for a in (counts, mu, st))
+    if not (counts.shape == mu.shape == st.shape):
+        raise ValueError("Counts, MU and ST must have identical shapes")
+    valid = np.isfinite(counts) & np.isfinite(mu) & np.isfinite(st) & (st > 0)
+    cr = np.full(counts.shape, np.nan)
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        np.subtract(counts, mu, out=cr, where=valid)
+        np.divide(cr, st, out=cr, where=valid)
+    cr[~np.isfinite(cr)] = np.nan
+    return cr
+
+
 def robstat(x,p=0.01):
     """
     Python translation of MATLAB robstat(x,p).
@@ -153,6 +167,13 @@ def select_cands_transients_nonuni(
     else:
         MUc = STc = None
 
+    # Invalid CR pixels must not participate in the local maxima or statistics.
+    # Check MU/ST as well for callers supplying a legacy CR map (invalid = 0).
+    valid = np.isfinite(y)
+    if use_analytic:
+        valid &= np.isfinite(MUc) & np.isfinite(STc) & (STc > 0)
+    ranked = np.where(valid, y, -np.inf)
+
     # ---- sd_steps for nonuniform k grid ----
     sd_steps = np.diff(gridk)
     if sd_steps.size == 0:
@@ -163,8 +184,8 @@ def select_cands_transients_nonuni(
     # ---- per-x maxima over k ----
     # MATLAB: [ym,im]=max(y');  -> ym,im length Nx, where im is argmax over k
     # Here y is (Nx,Nk)
-    im = np.argmax(y, axis=1)          # (Nx,)
-    ym = y[np.arange(y.shape[0]), im]  # (Nx,)
+    im = np.argmax(ranked, axis=1)          # (Nx,)
+    ym = ranked[np.arange(y.shape[0]), im]  # (Nx,); -inf if no valid pixel
 
     N = ym.size
     kcand = min(int(kcand), N)
@@ -181,7 +202,7 @@ def select_cands_transients_nonuni(
         ix = np.concatenate([ix, [N]])
 
     # robust stats
-    robst_all = robstat(y.ravel(), 0.01)
+    robst_all = robstat(y[valid], 0.01) if valid.any() else np.full(4, np.nan)
     robmedtot = robst_all[0]
 
     robmed = np.zeros(kcand, dtype=float)
@@ -197,7 +218,8 @@ def select_cands_transients_nonuni(
         lo = ix[lo_block]
         hi = ix[hi_block]
         seg = ym[lo:hi]
-        r = robstat(seg, 0.01)
+        seg = seg[np.isfinite(seg)]
+        r = robstat(seg, 0.01) if seg.size else np.full(4, np.nan)
         robmed[i] = r[0]
         robstd[i] = r[1] if r[1] > 0 else np.nan
 
@@ -213,7 +235,7 @@ def select_cands_transients_nonuni(
 
     jj = 0
     for i in range(kcand):
-        if robmed[i] <= 0:
+        if not np.isfinite(robmed[i]) or robmed[i] <= 0:
             continue
 
         lo = ix[i]
@@ -224,7 +246,7 @@ def select_cands_transients_nonuni(
         yy = ym[lo:hi].copy()
         ma = float(np.max(yy))
         ima = int(np.argmax(yy))  # local index
-        if not (ma > robmed[i] and ma > robmedtot / 2.0):
+        if not (np.isfinite(ma) and ma > robmed[i] and ma > robmedtot / 2.0):
             continue
 
         # global x index in cropped arrays
@@ -257,11 +279,11 @@ def select_cands_transients_nonuni(
         if mode == 2:
             i1 = max(ima - int(mno), 0)
             i2 = min(ima + int(mno) + 1, yy.size)
-            yy[i1:i2] = 0.0
+            yy[i1:i2] = -np.inf
             ma1 = float(np.max(yy))
             ima1 = int(np.argmax(yy))
 
-            if abs(ima1 - ima) > 2 * mno and ma1 > robmed[i]:
+            if np.isfinite(ma1) and abs(ima1 - ima) > 2 * mno and ma1 > robmed[i]:
                 iii2 = lo + ima1
                 k_idx2 = int(im[iii2])
 
@@ -298,6 +320,7 @@ def select_cands_transients_nonuni(
     job_info["num_kbins"] = num_kbins
     job_info["n"] = braking_index
     job_info["df"] = hm_job["df"]
+    # Preserve the legacy nominal-grid quota/FAP convention.
     job_info["fap"] = cand.shape[1] / (y.shape[0] * y.shape[1])
 
     return cand, job_info
