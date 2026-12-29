@@ -1,14 +1,270 @@
 {
   "exitstatus": 0,
   "outcomes": {
-    "passed": 1,
+    "passed": 157,
     "failed": 0,
     "error": 0,
     "skipped": 0,
     "xfailed": 0,
     "xpassed": 0
   },
-  "recovery": [],
+  "recovery": [
+    {
+      "test": "test_neutron_star_gfh[n=1]",
+      "label": "Neutron-star GFH",
+      "h0": 3.2e-23,
+      "tfft": 4.0,
+      "cr": 26.62,
+      "distance": 1.73,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_neutron_star_gfh[n=3]",
+      "label": "Neutron-star GFH",
+      "h0": 1.6e-23,
+      "tfft": 4.0,
+      "cr": 8.16,
+      "distance": 2.81,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_neutron_star_gfh[n=5]",
+      "label": "Neutron-star GFH",
+      "h0": 3.2e-23,
+      "tfft": 4.0,
+      "cr": 32.7,
+      "distance": 1.4,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_neutron_star_gfh[n=7]",
+      "label": "Neutron-star GFH",
+      "h0": 1.6e-23,
+      "tfft": 4.0,
+      "cr": 11.62,
+      "distance": 0.61,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_binary_gfh[Newtonian]",
+      "label": "Newtonian GFH",
+      "h0": 4.8e-23,
+      "tfft": 0.5,
+      "cr": 15.19,
+      "distance": 0.82,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_binary_gfh[3.5PN]",
+      "label": "3.5PN -> Newtonian GFH",
+      "h0": 4.8e-23,
+      "tfft": 0.5,
+      "cr": 12.2,
+      "distance": 0.72,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_cw_fh[mono]",
+      "label": "CW mono FH",
+      "h0": 6.4e-24,
+      "tfft": 64.0,
+      "cr": 33.48,
+      "distance": 1.02,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_cw_fh[fdot]",
+      "label": "CW fdot FH",
+      "h0": 6.4e-24,
+      "tfft": 64.0,
+      "cr": 25.44,
+      "distance": 0.3,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_cw_fh[doppler]",
+      "label": "CW Doppler FH",
+      "h0": 6.4e-24,
+      "tfft": 1024.0,
+      "cr": 20.06,
+      "distance": 0.85,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_heterodyne_fh",
+      "label": "Before heterodyning",
+      "h0": 6.4e-24,
+      "tfft": 4.0,
+      "cr": 4.31,
+      "distance": 0.58,
+      "recovered": false,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_heterodyne_fh",
+      "label": "Heterodyne FH",
+      "h0": 6.4e-24,
+      "tfft": 8.0,
+      "cr": 5.42,
+      "distance": 1.0,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_gfh_numerical_regression[n1]",
+      "label": "Neutron-star GFH",
+      "h0": 3.2e-23,
+      "tfft": 4.0,
+      "cr": 26.62,
+      "distance": 1.73,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_gfh_numerical_regression[n3]",
+      "label": "Neutron-star GFH",
+      "h0": 1.6e-23,
+      "tfft": 4.0,
+      "cr": 8.16,
+      "distance": 2.81,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_gfh_numerical_regression[n5]",
+      "label": "Neutron-star GFH",
+      "h0": 3.2e-23,
+      "tfft": 4.0,
+      "cr": 32.7,
+      "distance": 1.4,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_gfh_numerical_regression[n7]",
+      "label": "Neutron-star GFH",
+      "h0": 1.6e-23,
+      "tfft": 4.0,
+      "cr": 11.62,
+      "distance": 0.61,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_gfh_numerical_regression[0PN]",
+      "label": "Newtonian GFH",
+      "h0": 4.8e-23,
+      "tfft": 0.5,
+      "cr": 8.18,
+      "distance": 0.82,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_gfh_numerical_regression[3.5PN]",
+      "label": "3.5PN -> Newtonian GFH",
+      "h0": 4.8e-23,
+      "tfft": 0.5,
+      "cr": 5.15,
+      "distance": 1.51,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_fh_numerical_regression[mono]",
+      "label": "CW mono FH",
+      "h0": 6.4e-24,
+      "tfft": 64.0,
+      "cr": 24.41,
+      "distance": 1.02,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    },
+    {
+      "test": "test_fh_numerical_regression[fdot]",
+      "label": "CW fdot FH",
+      "h0": 6.4e-24,
+      "tfft": 64.0,
+      "cr": 20.19,
+      "distance": 0.3,
+      "recovered": true,
+      "status": "PASSED",
+      "physical_prediction": "not evaluated"
+    }
+  ],
   "calibration": [],
-  "distributions": []
+  "distributions": [
+    {
+      "test": "test_spectrogram_noise_exponential[short median]",
+      "label": "short median",
+      "distribution": "Exp(1), approximate",
+      "mean": 0.996,
+      "std": 1.055,
+      "ks": 0.025,
+      "status": "PASSED"
+    },
+    {
+      "test": "test_spectrogram_noise_exponential[stored CW]",
+      "label": "stored CW",
+      "distribution": "Exp(1)",
+      "mean": 1.0,
+      "std": 0.999,
+      "ks": 0.001,
+      "status": "PASSED"
+    },
+    {
+      "test": "test_spectrogram_noise_exponential[white replacement]",
+      "label": "white replacement",
+      "distribution": "Exp(1)",
+      "mean": 1.001,
+      "std": 1.003,
+      "ks": 0.001,
+      "status": "PASSED"
+    },
+    {
+      "test": "test_gfh_noise_cr_normal",
+      "label": "GFH noise background",
+      "distribution": "N(0,1), approximate",
+      "mean": -0.027,
+      "std": 1.024,
+      "ks": 0.035,
+      "status": "PASSED"
+    },
+    {
+      "test": "test_fh_noise_number_count_normal",
+      "label": "FH noise background",
+      "distribution": "N(0,1), approximate",
+      "mean": -0.003,
+      "std": 1.006,
+      "ks": 0.06,
+      "status": "PASSED"
+    }
+  ]
 }

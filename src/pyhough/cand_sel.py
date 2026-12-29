@@ -78,7 +78,8 @@ def select_cands_transients_nonuni(
     Returns
     -------
     cand : np.ndarray
-        Shape (17, kcand). Columns are candidates (unused columns stay 0).
+        Shape (17, max(kcand, ncand)). MATLAB allows two qualifying peaks
+        per strip, and unused columns remain zero.
         Fields follow your MATLAB with added MU/ST slots at rows 16-17.
     job_info : dict
         Contains robstat info and other bookkeeping.
@@ -206,8 +207,9 @@ def select_cands_transients_nonuni(
     job_info["robstd"] = robstd
 
     # ---- candidate array ----
-    # MATLAB alloc cand=zeros(15,kcand) but then fills up to 17.
-    cand = np.zeros((17, kcand), dtype=float)
+    # MATLAB starts with kcand columns but expands the matrix if needed.
+    # Each strip can contribute at most two peaks.
+    cand = np.zeros((17, 2 * kcand), dtype=float)
 
     jj = 0
     for i in range(kcand):
@@ -230,30 +232,29 @@ def select_cands_transients_nonuni(
         k_idx = int(im[iii])
 
         # emit primary candidate
-        if jj < kcand:
-            cand[0, jj] = fr[iii]          # x
-            cand[1, jj] = patch[0]         # lon
-            cand[2, jj] = patch[1]         # lat
-            cand[3, jj] = (gridk[k_idx])     # k
-            cand[4, jj] = ma               # amp (number count / CR placeholder)
-            cand[5, jj] = ma               # CR (as in your snippet)
-            cand[6, jj] = braking_index
-            cand[7, jj] = sd_steps[k_idx]
-            cand[8, jj] = tini
-            cand[9, jj] = dur
-            cand[10, jj] = hm_job["df"]
-            cand[11, jj] = 0.0             # dn removed -> set 0
-            # dx(iii): allow scalar or vector
-            cand[12, jj] = dx[iii] if hasattr(dx, "__len__") else float(dx)
-            cand[13, jj] = (np.exp(cand[0, jj]) if braking_index == 1 else cand[0, jj] ** (-1.0 / (braking_index - 1.0)))  # recovered f0
-            cand[14, jj] = cand[3, jj] * (cand[13, jj] ** cand[6, jj])  # recovered fdot0
-            if use_analytic:
-                cand[15, jj] = MUc[iii, k_idx]
-                cand[16, jj] = STc[iii, k_idx]
-            jj += 1
+        cand[0, jj] = fr[iii]          # x
+        cand[1, jj] = patch[0]         # lon
+        cand[2, jj] = patch[1]         # lat
+        cand[3, jj] = (gridk[k_idx])     # k
+        cand[4, jj] = ma               # amp (number count / CR placeholder)
+        cand[5, jj] = ma               # CR (as in your snippet)
+        cand[6, jj] = braking_index
+        cand[7, jj] = sd_steps[k_idx]
+        cand[8, jj] = tini
+        cand[9, jj] = dur
+        cand[10, jj] = hm_job["df"]
+        cand[11, jj] = 0.0             # dn removed -> set 0
+        # dx(iii): allow scalar or vector
+        cand[12, jj] = dx[iii] if hasattr(dx, "__len__") else float(dx)
+        cand[13, jj] = (np.exp(cand[0, jj]) if braking_index == 1 else cand[0, jj] ** (-1.0 / (braking_index - 1.0)))  # recovered f0
+        cand[14, jj] = cand[3, jj] * (cand[13, jj] ** cand[6, jj])  # recovered fdot0
+        if use_analytic:
+            cand[15, jj] = MUc[iii, k_idx]
+            cand[16, jj] = STc[iii, k_idx]
+        jj += 1
 
-        # optional second candidate sufficiently far in k within same x-block
-        if mode == 2 and jj < kcand:
+        # optional second candidate separated in x within the same strip
+        if mode == 2:
             i1 = max(ima - int(mno), 0)
             i2 = min(ima + int(mno) + 1, yy.size)
             yy[i1:i2] = 0.0
@@ -287,6 +288,9 @@ def select_cands_transients_nonuni(
     # MATLAB post-flip for chirp
     # if abs(braking_index - 11.0 / 3.0) < 1e-12:
     #     cand[3, :] *= -1.0
+
+    # Preserve MATLAB's initial padding, expanding only for actual peaks.
+    cand = cand[:, :max(kcand, jj)]
 
     # ---- job_info summary ----
     job_info["ncand"] = jj
