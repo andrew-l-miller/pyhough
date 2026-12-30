@@ -1,4 +1,4 @@
-"""Time the compiled Hough binning against the NumPy version it replaced (run with -s to see the times)."""
+"""Time the compiled GFH steps against the NumPy versions they replaced (run with -s to see the times)."""
 
 from time import perf_counter
 
@@ -46,3 +46,27 @@ def test_numba_map_matches_numpy(monkeypatch, n_peaks, repeats):
     print(f"\n{n_peaks} peaks: numpy {numpy_time * 1e3:.2f} ms, numba {numba_time * 1e3:.2f} ms, {numpy_time / numba_time:.1f}x faster")
     assert numpy_map.sum() > 0
     np.testing.assert_array_equal(numba_map, numpy_map)
+
+
+def test_numba_expected_counts_match_numpy():
+    # Same size as the default search in run_tcw_injection.py
+    n, tfft, epoch = 11 / 3, 4.0, 60000.0
+    freqs = 800 + np.arange(353) / tfft
+    gridx = np.flip(freqs ** (1 - n))[:-1]
+    gridk = np.linspace(8.6e-13, 1.8e-12, 743)
+    info = {"tim": epoch + np.arange(-328, 328) * tfft / 2 / 86400, "freq_band": (800.0, 888.0)}
+    p0 = np.full(656, 0.07)
+
+    def run(func, pow_val, slopes):
+        start = perf_counter()
+        out = func(gridx, slopes, pow_val, tfft, info, epoch, p0)
+        return perf_counter() - start, out
+
+    compiled = gfh.FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids
+    run(compiled, n - 1, gridk[:1])  # compile
+    numba_time, numba_out = run(compiled, n - 1, gridk)
+    numpy_time, numpy_out = run(gfh.vary_p0_hfdf_compute_mu_sigma_nonuni_grids, n, gridk)
+
+    print(f"\nexpected counts: numpy {numpy_time:.2f} s, numba {numba_time:.2f} s, {numpy_time / numba_time:.1f}x faster")
+    assert numpy_out[0].sum() > 0
+    np.testing.assert_allclose(numba_out, numpy_out, atol=1e-9)
