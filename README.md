@@ -142,6 +142,65 @@ $$
 
 where $N$ is the measured number of votes, and $\mu$ and $\sigma$ describe the expected background. A large CR is a reason to investigate a candidate; it is not by itself evidence of a detection or a calibrated search-wide false-alarm probability.
 
+### Numba acceleration and reproducible benchmarks
+
+Both the standard FH (`hfdf_hough_fast`) and nonuniform-grid GFH
+(`LongT_GENERALIZED_fasthough_nonuni`) use CPU-only
+[Numba](https://numba.pydata.org/) compiled counting kernels. The
+original and vectorized NumPy implementations remain available for
+numerical validation and timing comparisons.
+
+The tables below are example measurements from the reproducible
+[benchmark script](docs/benchmarks/benchmark_hough_speedups.py).
+Each row compares implementations on the same synthetic peakmap.
+Times are the median of three warm calls on an AMD EPYC 9V74, with
+Python 3.12.16, NumPy 2.5.5 and Numba 0.68.1. Initial compilation is
+excluded.
+
+**FH** — comparison with both the original `hfdf_hough` and the
+vectorized, optimized `hfdf_hough_numpy` implementation (1,800 s FFTs,
+about 1,000 frequency bins and 50% time overlap):
+
+| FFTs | Peaks | Slopes | Original (ms) | NumPy (ms) | Numba (ms) | vs original | vs NumPy |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 300 | 15,000 | 51 | 253.00 | 9.94 | 2.80 | **90x** | **3.5x** |
+| 1,000 | 50,000 | 101 | 1,435.01 | 42.55 | 37.62 | **38x** | **1.1x** |
+| 2,000 | 200,000 | 101 | 3,290.03 | 283.84 | 81.98 | **40x** | **3.5x** |
+
+**GFH** — comparison with the original `hfdf_hough_transients` and the
+optimized nonuniform GFH before Numba (4 s FFTs with 50% overlap,
+150–190 Hz, braking index 11/3, 100 trial slopes):
+
+| FFTs | Peaks | Legacy / nonuniform bins | Original (ms) | NumPy (ms) | Numba (ms) | vs original | vs NumPy |
+| ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 2,000 | 251 / 160 | 173.15 | 9.80 | 1.29 | **135x** | **7.6x** |
+| 500 | 10,000 | 251 / 160 | 830.08 | 57.50 | 4.02 | **207x** | **14.3x** |
+| 1,000 | 50,000 | 251 / 160 | 1,604.80 | 229.93 | 21.81 | **74x** | **10.5x** |
+
+The original GFH uses a uniform transformed-frequency grid and one vote
+per FFT per pixel, whereas the optimized GFH uses a nonuniform grid and
+peak accumulation. Consequently, the comparison with the original GFH
+includes the change in algorithm and grid geometry; it is not a
+pure Numba speedup or a comparison of identical output maps.
+
+The benchmark verifies exact equality across all three FH implementations
+and between the two nonuniform GFH implementations. These speedups apply
+to map construction, not an entire search, and vary with hardware, peak
+density, grid geometry and system load.
+
+Reproduce **all table entries**, including both original-code baselines,
+from the root of a PyHough checkout:
+
+```bash
+python -m pip install -e .
+PYTHONPATH=src python docs/benchmarks/benchmark_hough_speedups.py
+```
+
+The script prints Markdown tables with the measured times and both speedup
+ratios; change the number of warm repetitions using `--repeats 5`.
+The numerical-equivalence and timing tests are also available via
+`python -m pytest -q -s tests/test_fh_timing.py tests/test_gfh_timing.py`.
+
 ### Simulate and recover signals
 
 The package includes injection and recovery drivers for standard CWs and transient CWs. They provide examples of how to combine data processing, signal simulation, peakmap generation, the Hough transform and candidate selection. View their command-line options with:
