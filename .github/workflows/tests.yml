@@ -3,8 +3,16 @@ name: Tests
 on:
   workflow_call:
   pull_request:
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'tutorials/**'
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'tutorials/**'
   workflow_dispatch:
 
 permissions:
