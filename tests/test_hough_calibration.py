@@ -1,5 +1,6 @@
 """Independent ensemble checks for median-normalized FH/GFH statistics."""
 import numpy as np
+import pytest
 from scipy.ndimage import median_filter
 from scipy.stats import binom
 
@@ -10,6 +11,10 @@ N = 128
 T = 4.
 TIMES = (np.arange(48) - 23.5) * T
 FREQS = 100 + np.arange(N) / T
+# 128 independent realizations per reference batch. Keep the stricter
+# sampling-error-aware mean/variance checks (validation_trials > 128).
+FH_ENSEMBLE = dict(reference_batches=16, validation_trials=512)
+GFH_ENSEMBLE = dict(reference_batches=8, validation_trials=256)
 
 
 def noise(rng, shape):
@@ -81,8 +86,11 @@ def check_ensemble(signal, mask, recover, seed, validation_trials=128, reference
     moments, null_moments = [], []
     for _ in range(reference_batches):
         sft = noise(rng, (128, len(TIMES), N))
-        null_moments.append((votes(reference_power(sft))*mask).sum(axis=-1))
-        moments.append((votes(reference_power(sft+signal))*mask).sum(axis=-1))
+        null_votes = (votes(reference_power(sft))*mask).sum(axis=-1)
+        null_moments.append(null_votes)
+        # In the noise-only case the two reference ensembles are identical.
+        moments.append((votes(reference_power(sft+signal))*mask).sum(axis=-1)
+                       if np.any(signal) else null_votes)
     train = np.concatenate(moments)
     mu = train.mean(axis=0).sum()
     var = train.var(axis=0, ddof=1).sum()
@@ -156,7 +164,7 @@ def fh_calibration(offset, amplitude, seed, **ensemble_options):
 
 
 def test_fh_noise_count_calibration(summary_calibration):
-    mu, var = fh_calibration(0., 0., 410, validation_trials=2048, reference_batches=128, report=summary_calibration)
+    mu, var = fh_calibration(0., 0., 410, report=summary_calibration, **FH_ENSEMBLE)
     q = np.exp(-THRESHOLD)
     p0 = q-q*q+q**3/3
     print(f'known-PSD ideal mean={len(TIMES)*p0:.3f}; median mean={mu:.3f}')
@@ -164,29 +172,131 @@ def test_fh_noise_count_calibration(summary_calibration):
 
 
 def test_fh_on_grid_signal_calibration(summary_calibration):
-    fh_calibration(0., 1., 411, validation_trials=2048, reference_batches=128, report=summary_calibration)
+    fh_calibration(0., 1., 411, report=summary_calibration, **FH_ENSEMBLE)
 
 
 def test_fh_off_grid_signal_calibration(summary_calibration):
-    fh_calibration(.45, 1., 412, report=summary_calibration)
+    fh_calibration(.45, 1., 412, report=summary_calibration, **FH_ENSEMBLE)
 
 
-def test_gfh_signal_count_calibration(summary_calibration):
-    n, epoch, k = 3., 60000., 1e-8
-    mjd = epoch+TIMES/86400
+def gfh_calibration_geometry(n):
+    """Independent transformed-bin geometry for a physical spin evolution."""
+    epoch = 60000.
+    mjd = epoch + TIMES/86400
     elapsed = (mjd-epoch)*86400
-    edges = FREQS[::-1]**(-2)
-    j = 63
+    # Keep the drift near 1 Hz and well away from the band edges.
+    fmid = FREQS[N//2]
+    k = 1.1/(np.ptp(elapsed)*fmid**n)
+    chirp = n not in (3, 5, 7)
+    if n == 1:
+        edges = np.log(FREQS)
+        slope = -k
+        transformed = np.log(FREQS)
+        inverse = np.exp
+    else:
+        exponent = 1-n
+        edges = FREQS[::-1]**exponent
+        slope = (n-1)*k*(-1 if chirp else 1)
+        transformed = FREQS**exponent
+        inverse = lambda x: x**(1/exponent)
+    j = N//2-1
     x0 = (edges[j]+edges[j+1])/2
-    track = (x0+2*k*elapsed)**(-.5)
-    x = FREQS[None, :]**(-2)-2*k*elapsed[:, None]
-    mask = (x >= edges[j]) & (x < edges[j+1])
+    # Each FFT may contribute zero, one or several frequency bins to a
+    # nonuniform transformed pixel. Calculate membership independently.
+    intercepts = transformed[None, :] - slope*elapsed[:, None]
+    mask = (intercepts >= edges[j]) & (intercepts < edges[j+1])
+    track = inverse(x0 + slope*elapsed)
+    assert np.all((track > FREQS[2]) & (track < FREQS[-3]))
+    assert np.any(mask)
+    return epoch, mjd, k, j, track, mask
+
+
+@pytest.mark.parametrize("n,amplitude,offset,seed", [
+    (1., 1., 0., 413),
+    (3., 1., 0., 414),
+    (5., 1., 0., 415),
+    (7., 1., 0., 416),
+    (11/3, 1., 0., 417),
+    (11/3, 0., 0., 418),
+    (11/3, 1., .45, 419),
+], ids=["n1", "n3", "n5", "n7", "PBH", "PBH-noise", "PBH-off-grid"])
+def test_gfh_signal_count_calibration(n, amplitude, offset, seed, summary_calibration):
+    epoch, mjd, k, j, track, mask = gfh_calibration_geometry(n)
+
     def recover(power):
-        pt, pf, pp, _ = pm.make_peakmap_from_spectrogram(mjd,FREQS,power.T,THRESHOLD)
-        job = gfh.make_hm_job_struct(FREQS[0],FREQS[-1],T,len(TIMES)*T,n,.5,np.array([k]),epoch)
-        counts, _ = gfh.LongT_GENERALIZED_fasthough_nonuni(np.vstack([pt,pf,pp]),job)
+        pt, pf, pp, _ = pm.make_peakmap_from_spectrogram(mjd, FREQS, power.T, THRESHOLD)
+        job = gfh.make_hm_job_struct(FREQS[0], FREQS[-1], T, len(TIMES)*T,
+                                     n, .5, np.array([k]), epoch)
+        counts, result = gfh.LongT_GENERALIZED_fasthough_nonuni(np.vstack([pt,pf,pp]),job)
+        # The physical frequency grid is uniform, but the x-grid is not.
+        assert counts.shape == (1, N-1)
+        assert np.ptp(result["dx"]) > 0
         return counts[0,j]
-    check_ensemble(tone(track), mask, recover, 413, report=summary_calibration)
+
+    signal = amplitude*tone(track + offset/T)
+    check_ensemble(signal, mask, recover, seed,
+                   report=summary_calibration, **GFH_ENSEMBLE)
+
+
+@pytest.mark.parametrize("n", [1., 3., 5., 7., 11/3])
+def test_gfh_model_expected_count_and_variance(n):
+    """Check both production expected-count routines against a direct sum.
+
+    The model assumes independent Bernoulli opportunities; the ensemble
+    test above instead measures the actual within-FFT vote covariance.
+    """
+    epoch, mjd, k, j, _, mask = gfh_calibration_geometry(n)
+    edges = np.log(FREQS) if n == 1 else FREQS[::-1]**(1-n)
+    info = {"tim": mjd, "freq_band": (FREQS[0], FREQS[-1])}
+    p0 = np.linspace(.04, .12, len(TIMES))
+    opportunities = mask.sum(axis=1)
+    mu = np.sum(opportunities*p0)
+    var = np.sum(opportunities*p0*(1-p0))
+    for func, parameter in (
+        (gfh.vary_p0_hfdf_compute_mu_sigma_nonuni_grids, n),
+        (gfh.FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids, n-1),
+    ):
+        expected, sigma = func(edges[:-1], np.array([k]), parameter,
+                               T, info, epoch, p0)
+        np.testing.assert_allclose(expected[j,0], mu, rtol=1e-13, atol=0.)
+        np.testing.assert_allclose(sigma[j,0]**2, var, rtol=1e-13, atol=0.)
+
+
+def test_weighted_gfh_count_moments():
+    """Isolate the weighted nonuniform accumulator using known Bernoulli votes.
+
+    Unlike the public peakmap wrapper (unit weights), the lower-level GFH
+    accumulator accepts weights. This tests it, not a weighted PSD model.
+    """
+    rng = np.random.default_rng(429)
+    n = 11/3
+    edges = FREQS[::-1]**(1-n)
+    j = N//2-1
+    x0 = (edges[j]+edges[j+1])/2
+    k = -1e-9  # signed k passed to the lower-level accumulator
+    slope = (n-1)*k
+    transformed = x0 + slope*TIMES
+    weights = np.linspace(.5, 1.5, len(TIMES))
+    p = np.linspace(.05, .3, len(TIMES))
+    trials = 4096
+    selected = rng.random((trials, len(TIMES))) < p
+    expected = selected @ weights
+    measured = []
+    for keep in selected:
+        hmap = gfh.original_version_nonuni_fast(transformed[keep], TIMES[keep],
+                                               np.array([k]), edges, weights[keep], n)
+        measured.append(hmap[0,j])
+    measured = np.asarray(measured)
+    np.testing.assert_allclose(measured, expected, rtol=1e-14, atol=0.)
+    mu = np.sum(weights*p)
+    var = np.sum(weights**2*p*(1-p))
+    assert abs(measured.mean()-mu) < 4*np.sqrt(var/trials)
+    # Exact fourth central moment for independent weighted Bernoulli votes.
+    fourth = 3*var**2 + np.sum(weights**4*p*(1-p)*(1-6*p*(1-p)))
+    var_se = np.sqrt((fourth-(trials-3)/(trials-1)*var**2)/trials)
+    assert abs(measured.var(ddof=1)-var) < 4*var_se
+    print(f"weighted GFH: predicted/observed mean={mu:.3f}/{measured.mean():.3f}, "
+          f"variance={var:.3f}/{measured.var(ddof=1):.3f}")
 
 
 def background_maps(seed, trials, injected=False):

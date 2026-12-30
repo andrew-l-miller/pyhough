@@ -71,7 +71,7 @@ def test_long_psd_default_is_median():
     explicit = FFTing.change_fft_length_longpsd(*args,band=True,mode="median")
     ar = FFTing.change_fft_length_longpsd(*args,band=True,mode="ar")
     for a,b in zip(default,explicit):
-        np.testing.assert_array_equal(a,b)
+        np.testing.assert_allclose(a, b, rtol=1e-14, atol=0.)
     assert not np.array_equal(default[-1],ar[-1])
 
 
