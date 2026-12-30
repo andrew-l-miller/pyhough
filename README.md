@@ -25,13 +25,16 @@ If you are new to gravitational-wave data analysis, start with the short example
 | [Find a continuous wave in noise](docs/example.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/docs/example.ipynb)) | Start with a simulated signal, make a peakmap, build a Hough map and recover its frequency and spin-down. |
 | [Frequency-Hough tutorial](tutorials/hough_tutorial.ipynb) | Search for a signal from a rotating neutron star, correct for detector motion and understand why the assumed sky position matters. |
 | [Generalized Frequency-Hough tutorial](tutorials/gfh_tutorial.ipynb) | Recover a primordial black hole inspiral and a transient neutron-star signal in simulated Gaussian noise, using the same main processing steps as the injection and search codes. |
+| [Find GW170817 with the Generalized Frequency Hough](tutorials/gw170817_tutorial.ipynb) | Search for inspiraling neutron-star binaries in real LIGO data, combine Hough maps from Hanford and Livingston using sensitivity weights, and recover the chirp mass and merger time. |
 | [Direct dark matter tutorial](tutorials/direct_dm_tutorial.ipynb) | Understand how to search for nearly monochromatic signals produced by ultralight dark matter coupling to a gravitational-wave detector. |
 
 See also the [API documentation](docs/api.rst), [all tutorials](tutorials/) and the [Gravitational Wave Open Data Workshop continuous-wave tutorial](https://github.com/gw-odw/odw/blob/main/Extension_topics/Tuto_A.3_Continuous_Wave_Searches.ipynb), which uses PyHough.
 
-The FH, GFH and direct dark matter tutorials use the current PyHough API and require no external gravitational-wave data. Each demonstrates signal simulation, peakmap construction, candidate selection and parameter recovery. The GFH tutorial also demonstrates FFT shortening, PSD estimation and the accelerated Numba implementation.
+The simulated FH, GFH and direct dark matter tutorials use the current PyHough API and require no external gravitational-wave data. Each demonstrates signal simulation, peakmap construction, candidate selection and parameter recovery. The GFH tutorial also demonstrates FFT shortening, PSD estimation and the accelerated Numba implementation.
 
-To run the notebooks locally, install Jupyter with `python -m pip install notebook`.
+The GW170817 tutorial searches 2,048 s of public LIGO data in the 30–60 Hz band without using the known event parameters to rank candidates. It also demonstrates off-source PSD estimation, detector coincidences, sensitivity-weighted Hough maps and comparison with real-noise background trials. The required data (approximately 120 MB) are downloaded automatically on the first run.
+
+To run the notebooks locally, install Jupyter with `python -m pip install notebook`. The GW170817 tutorial also requires `h5py`, which can be installed with `python -m pip install h5py`.
 
 ## What kinds of signals can we search for?
 
@@ -39,7 +42,7 @@ To run the notebooks locally, install Jupyter with `python -m pip install notebo
 | --- | --- | --- |
 | Rotating, non-axisymmetric neutron stars | Nearly constant frequency or a slow increase or decrease | FH |
 | Newly born or otherwise rapidly evolving neutron stars | Frequency changes nonlinearly as the star loses rotational energy | GFH |
-| Low-mass compact binaries, including planetary-mass primordial black hole (PBH) binaries | Frequency increases as the two objects spiral toward each other | GFH |
+| Inspiraling compact binaries, including neutron-star binaries and planetary-mass primordial black hole (PBH) binaries | Frequency increases as the two objects spiral toward each other | GFH |
 | Nearly monochromatic signals, such as some ultralight dark matter signals | Approximately constant frequency over a suitable observation time | Peak counting / FH |
 
 The same methods can be applied to other signals with the appropriate frequency evolution. PyHough provides analysis tools, rather than a separate complete, validated production search for every possible source.
