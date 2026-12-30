@@ -499,7 +499,7 @@ def hfdf_peak(hfdf, freqs, sdgrid, kcand, *, minf=None, maxf=None,
               peak_mode=2, frenh=1., patch=None):
     """Frequency-Hough candidate selection translated from MATLAB hfdf_peak.
 
-    hfdf is (Nfdot, Nfrequency), as returned by hm.hfdf_hough. Frequency
+    hfdf is (Nfdot, Nfrequency), as returned by hm.hfdf_hough_fast. Frequency
     and fdot grids are physical Hz and Hz/s (no correct_sampling conversion
     is needed). Divide the frequency band into kcand strips; estimate median
     and MAD from the per-frequency maxima in each strip and its neighbors.

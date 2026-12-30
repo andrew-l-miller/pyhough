@@ -15,7 +15,8 @@ Frequency-Hough transform
 -------------------------
 
 Pass peak times in seconds, grouped by time, and frequencies in Hz to
-:func:`~pyhough.hm.hfdf_hough`. Each map row corresponds to a spin-down in Hz/s.
+:func:`~pyhough.hm.hfdf_hough_fast`. Each map row corresponds to a spin-down in Hz/s.
+The original :func:`~pyhough.hm.hfdf_hough` remains available as a reference implementation.
 Columns give the frequency at ``t0`` in bins of width ``1 / Tsft`` Hz.
 
 .. automodule:: pyhough.hm

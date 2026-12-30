@@ -114,7 +114,7 @@ def test_monochromatic_and_linear_drift_recovery(fdot, scientific_report):
     )
     pt, pf, pp, _ = pm.make_peakmap_from_spectrogram(starts, f, spec, threshold=threshold)
     k = np.array([-0.25, -0.125, 0.0, 0.125, 0.25])
-    hmap = hm.hfdf_hough(pt, pf, tfft, k, 0.0)
+    hmap = hm.hfdf_hough_fast(pt, pf, tfft, k, 0.0)
     row, col = np.unravel_index(np.argmax(hmap), hmap.shape)
     recovered = pf.min() + col / tfft
     if scientific_report:

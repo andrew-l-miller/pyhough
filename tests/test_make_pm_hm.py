@@ -14,6 +14,6 @@ def test_make_pm_hm():
     assert len(index) == len(times) + 1 and index[-1] == len(pf)
     assert np.all((pf >= freqs[0]) & (pf <= freqs[-1]))
     sdgrid = hm.make_sd_grid(0.0, 1 / (tfft * (times[-1] - times[0])))
-    hmap = hm.hfdf_hough(pt, pf, tfft, sdgrid, t0=0.0)
+    hmap = hm.hfdf_hough_fast(pt, pf, tfft, sdgrid, t0=0.0)
     assert hmap.shape == (len(sdgrid), int(np.rint((pf.max() - pf.min()) * tfft)) + 1)
     assert hmap.max() > 0

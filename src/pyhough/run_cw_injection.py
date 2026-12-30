@@ -455,7 +455,7 @@ def run_cw_injection(args,inj_provider = None):
 
         t00_ref_time = allt0s[0] + Tobs * ref_perc_time
 
-        hmap = hm.hfdf_hough(pm_times,freqs_new,tfft,sdgrid,t00_ref_time)
+        hmap = hm.hfdf_hough_fast(pm_times,freqs_new,tfft,sdgrid,t00_ref_time)
         fs_for_hmap_from_pm = np.min(freqs_new) + df * np.arange(hmap.shape[1])
 
         fraction = getattr(args, "candidate_fraction", 0.01)

@@ -271,7 +271,7 @@ def fh_search(data, duration, vs=None, tfft=CW_TFFT, grid=None, diagnostics=None
         grid = np.arange(-12,13)*dfdot
     # FH runner uses an origin at the minimum peak frequency.
     ref = ts[0]+duration/2
-    counts = hm.hfdf_hough(pt,pf,tfft,grid,ref)
+    counts = hm.hfdf_hough_fast(pt,pf,tfft,grid,ref)
     fs = pf.min()+np.arange(counts.shape[1])*df
     # Full time coverage for pixels away from the search-band boundaries.
     interior = (fs > fr[0]+1.) & (fs < fr[-1]-1.)

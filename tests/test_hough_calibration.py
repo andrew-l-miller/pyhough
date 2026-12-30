@@ -48,7 +48,7 @@ def tone(track):
 
 def fh_map(power, slopes):
     pt, pf, _, _ = pm.make_peakmap_from_spectrogram(TIMES, FREQS, power.T, THRESHOLD)
-    counts = hm.hfdf_hough(pt, pf, T, slopes, 0.)
+    counts = hm.hfdf_hough_fast(pt, pf, T, slopes, 0.)
     return counts, pf.min()+np.arange(counts.shape[1])/T
 
 

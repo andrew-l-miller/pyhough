@@ -70,6 +70,46 @@ def hfdf_hough(times,peak_freqs,Tsft,sdgrid,t0):
         ii0 = ii[t]+1
     return binh_df0
 
+def hfdf_hough_fast(times, peak_freqs, Tsft, sdgrid, t0):
+    """Vectorized FrequencyHough using GFH-v2-style projection and accumulation.
+
+    Input: flat peak timestamps (seconds), Doppler-corrected frequencies
+    (Hz), FFT duration (s), signed frequency derivatives (Hz/s), and
+    reference epoch (seconds). Peaks of each FFT must be contiguous.
+    Returns a map with rows = derivatives and columns = frequency bins.
+    Uses exactly the legacy grid, rounding, and one vote per FFT per bin.
+    """
+    times, peak_freqs, sdgrid = map(np.asarray, (times, peak_freqs, sdgrid))
+    df = 1 / Tsft
+    minf = np.min(peak_freqs)
+    nf = int(np.rint((np.max(peak_freqs) - minf) / df)) + 1
+
+    # Identify consecutive FFT groups and sort their peaks by frequency.
+    # Sorting once makes repeated votes adjacent for every trial slope.
+    new_fft = np.r_[True, times[1:] != times[:-1]]
+    fft_index = np.cumsum(new_fft)
+    order = np.lexsort((peak_freqs, fft_index))
+    fft_index = fft_index[order]
+    new_fft = np.r_[True, fft_index[1:] != fft_index[:-1]]
+
+    # Keep the floating-point operation order of the original implementation.
+    freq_bins = (peak_freqs[order] - minf) / df
+    group_times = (times - t0)[np.r_[True, times[1:] != times[:-1]]] / df
+    time_bins = group_times[fft_index - 1]
+    hmap = np.zeros((len(sdgrid), nf))
+
+    for j, slope in enumerate(sdgrid):
+        # Project each peak, round to the nearest bin (ties to even).
+        bins = np.round(freq_bins - slope * time_bins).astype(int)
+
+        # Count each FFT at most once per bin; discard out-of-map votes.
+        unique_vote = np.r_[True, bins[1:] != bins[:-1]] | new_fft
+        valid = unique_vote & (bins >= 0) & (bins < nf)
+        hmap[j] = np.bincount(bins[valid], minlength=nf)
+
+    return hmap
+
+
 def make_sd_grid(sig_fdot,dsd):
     min_fdot_search = sig_fdot * 10
     max_fdot_search = np.abs(sig_fdot * 10)

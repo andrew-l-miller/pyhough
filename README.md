@@ -102,7 +102,7 @@ pt, pf, _, _ = pm.make_peakmap_from_spectrogram(
 
 # Search over trial frequency derivatives.
 rates = np.linspace(-0.015625, 0, 129)        # Hz/s
-counts = hm.hfdf_hough(pt, pf, TFFT, rates, t0=0.0)
+counts = hm.hfdf_hough_fast(pt, pf, TFFT, rates, t0=0.0)
 
 # Find the parameters with the largest number of votes.
 f_grid = pf.min() + np.arange(counts.shape[1]) / TFFT

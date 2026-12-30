@@ -223,7 +223,7 @@ def test_heterodyned_track_into_peakmap_and_frequency_hough(monkeypatch):
     pt, pf, pp, _ = pm.make_peakmap_from_spectrogram(starts, f, spec, threshold=3.0)
     assert np.allclose(pf[pp > 1000], 8.0)
     k = np.array([-0.25, 0.0, 0.25])
-    m = hm.hfdf_hough(pt, pf, n * dt, k, 0.0)
+    m = hm.hfdf_hough_fast(pt, pf, n * dt, k, 0.0)
     i = int(round((8.0 - min(pf)) * n * dt))
     assert m[1, i] >= len(starts) - 1
     assert m[1, i] > max(m[0, i], m[2, i])

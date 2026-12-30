@@ -31,7 +31,7 @@ def test_strain_amplitude_predicts_number_count_and_cr(request, summary_calibrat
     times = np.arange(n_sfts)*T
     freqs = np.arange(N)/T
     pt,pf,_,_ = pm.make_peakmap_from_spectrogram(times,freqs,power.T,2.5)
-    counts = hm.hfdf_hough(pt,pf,T,np.array([0.]),0.)
+    counts = hm.hfdf_hough_fast(pt,pf,T,np.array([0.]),0.)
     pixel = int(round((freqs[7]-pf.min())*T))
     count = counts[0,pixel]
     assert np.argmax(counts[0]) == pixel
