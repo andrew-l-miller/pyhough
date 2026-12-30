@@ -1,72 +1,191 @@
-# pyhough
+# PyHough
 
 [![DOI](https://zenodo.org/badge/753611572.svg)](https://doi.org/10.5281/zenodo.15512454)
 [![PyPI version](https://badge.fury.io/py/pyhough.svg)](https://pypi.org/project/pyhough/)
 ![License](https://img.shields.io/github/license/andrew-l-miller/pyhough)
 
-`pyhough` is a Python package implementing the (Generalized) Frequency-Hough transform for searching **(transient) continuous gravitational waves** from:
+**PyHough is a Python package for finding long-lasting gravitational waves in noisy detector data.** It implements the Frequency-Hough (FH) and Generalized Frequency-Hough (GFH) transforms, along with tools to simulate signals, process detector data, build searches and study their performance.
 
-- Asymmetrically rotating neutron stars
-- Planetary-mass primordial black hole (PBH) binaries
-- Newborn neutron stars
+Unlike the short signals produced by many merging black holes, a continuous gravitational wave (CW) or a long-duration transient CW can be present for hours, days or much longer. It may be too weak to see in any single observation, but its frequency changes in a predictable way. We can look for evidence of that same signal across many observations.
 
-This method maps time-frequency tracks from spectrograms (e.g., created by [PyFstat](https://github.com/PyFstat/PyFstat)) into the frequency–spindown parameter space, allowing efficient searches for weak, long-duration gravitational-wave signals.
+## Get started
 
-The frequency-Hough Transform can be applied to either the spectrogram directly after thresholding (and selecting local maxima) to create the peakmap
-
-The Generalized frequency-Hough transform is implemented, but no Python codes exist yet to inject and recover PBH inspirals or signals from newborn neutron stars. Help is welcome on these fronts.
-
----
-
-## Features
-
-- Construct time–frequency peakmaps from preprocessed data
-- Doppler correction for sources in the sky
-- Standard Frequency-Hough transform for persistent CW signals
-- Generalized Frequency-Hough transform for transient or chirping signals
-
----
-
-## Installation
+Install PyHough using Python 3.9 or later:
 
 ```bash
-pip install pyhough
+python -m pip install pyhough
 ```
 
-SFDB and science-segment I/O is provided by the standalone
-[`gwosc-cw`](https://github.com/andrew-l-miller/gwosc) package (import
-`gwosc_cw`, not the official `gwosc` API). For development against local
-checkouts, install both together:
+If you are new to gravitational-wave data analysis, start with the short example below, then work through the tutorials. You do not need real gravitational-wave data to begin.
+
+### Tutorials and documentation
+
+| Tutorial | What you will learn |
+| --- | --- |
+| [Find a continuous wave in noise](docs/example.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/docs/example.ipynb)) | Start with a simulated signal, make a peakmap, build a Hough map and recover its frequency and spin-down. |
+| [Frequency-Hough tutorial](tutorials/hough_tutorial.ipynb) | Search for a signal from a rotating neutron star, correct for detector motion and understand why the assumed sky position matters. |
+| [Generalized Frequency-Hough tutorial](tutorials/gfh_tutorial.ipynb) | Recover a primordial black hole inspiral and a transient neutron-star signal in simulated Gaussian noise, using the same main processing steps as the injection and search codes. |
+| [Direct dark matter tutorial](tutorials/direct_dm_tutorial.ipynb) | Understand how to search for nearly monochromatic signals produced by ultralight dark matter coupling to a gravitational-wave detector. |
+
+See also the [API documentation](docs/api.rst), [all tutorials](tutorials/) and the [Gravitational Wave Open Data Workshop continuous-wave tutorial](https://github.com/gw-odw/odw/blob/main/Extension_topics/Tuto_A.3_Continuous_Wave_Searches.ipynb), which uses PyHough.
+
+Some notebooks were developed with earlier versions of PyHough and use optional tools such as [PyFstat](https://github.com/PyFstat/PyFstat) or the older SFDB helper imports. Follow the setup instructions in each notebook; the minimal example below uses the current PyHough API.
+
+## What kinds of signals can we search for?
+
+| Source | How its frequency changes | Search method |
+| --- | --- | --- |
+| Rotating, non-axisymmetric neutron stars | Nearly constant frequency or a slow increase or decrease | FH |
+| Newly born or otherwise rapidly evolving neutron stars | Frequency changes nonlinearly as the star loses rotational energy | GFH |
+| Low-mass compact binaries, including planetary-mass primordial black hole (PBH) binaries | Frequency increases as the two objects spiral toward each other | GFH |
+| Nearly monochromatic signals, such as some ultralight dark matter signals | Approximately constant frequency over a suitable observation time | Peak counting / FH |
+
+The same methods can be applied to other signals with the appropriate frequency evolution. PyHough provides analysis tools, rather than a separate complete, validated production search for every possible source.
+
+## How does a Hough search work?
+
+A typical analysis has the following steps:
+
+1. **Make a spectrogram.** Divide the data into short time intervals and Fourier transform each interval. A short Fourier transform (SFT) shows how much signal power is present at different frequencies. Put the SFTs side by side to see how the power changes with time.
+2. **Normalize the power.** Estimate the noise level (power spectral density, or PSD), and divide out its frequency dependence. This produces equalized power, making it easier to compare different frequencies and times.
+3. **Make a peakmap.** Retain frequency bins that are local maxima and exceed a chosen equalized-power threshold. The result is a sparse set of points in time and frequency. A threshold of 2.5 is commonly used in the injection and BinaryGFH search pipelines; some examples and low-level functions use other values.
+4. **Correct for detector motion when necessary.** The Earth's motion changes the observed frequency through the Doppler effect. If we assume a sky position for a source, we can correct the peak frequencies for that motion.
+5. **Let the peaks vote.** Each point is consistent with many possible frequency tracks. For every trial set of signal parameters, the Hough transform counts the peaks that agree with the corresponding track.
+6. **Find and assess candidates.** A signal should cause an unusually large number of votes in a particular region of the parameter space. Rank candidates and check their consistency with the expected noise background, other detectors or a more detailed follow-up.
+
+This is a **semicoherent** search: phase information is used within individual Fourier transforms, while the Hough map combines peak information across many transforms without requiring the phase to remain coherent over the whole observation. It is computationally efficient for exploring large parameter spaces, but generally gives up some sensitivity compared with fully coherent matched filtering.
+
+### Frequency-Hough (FH)
+
+For a signal whose frequency evolves approximately linearly,
+
+$$
+f(t)=f_0+\dot f\,(t-t_0),
+$$
+
+the FH searches over the reference frequency $f_0$ and its rate of change $\dot f$ (often called the spin-down for neutron stars). Every selected peak votes for the reference frequencies and spin-downs that could explain it. The resulting two-dimensional Hough map has frequency along one axis and spin-down along the other.
+
+### Generalized Frequency-Hough (GFH)
+
+Some sources change frequency too quickly for a straight line to describe their evolution. For many such signals, the frequency follows a power law, $\dot f=\pm k f^n$, where $k$ sets the rate of evolution and $n$ is the braking index or frequency-evolution exponent.
+
+The GFH transforms frequency into a new coordinate, $x=f^{1-n}$ (or $x=\ln f$ for $n=1$), in which the power-law track is linear. It then counts peaks in this transformed space. The method is especially useful for spinning-down neutron stars and the leading-order, or Newtonian, inspiral of compact binaries ($n=11/3$).
+
+PyHough includes both uniform and nonuniform transformed grids, conversions between chirp mass and the evolution coefficient, and tools for interpreting the Hough map in terms of physical parameters such as chirp mass and coalescence time.
+
+## A minimal runnable example
+
+The following example builds a simple time-frequency map in memory. We draw exponentially distributed random powers to represent idealized noise and add extra power along a line representing a drifting signal. We then use the FH to recover the line's parameters.
+
+```python
+import numpy as np
+from pyhough import pm, hm
+
+rng = np.random.default_rng(42)
+TFFT = 4.0                                    # seconds
+times = np.arange(64) * TFFT                  # seconds
+freqs = 100 + np.arange(128) / TFFT            # Hz
+power = rng.exponential(size=(len(freqs), len(times)))
+
+# Add an artificial frequency track to the noisy power map.
+f0, fdot = 115.0, -0.0078125                  # Hz, Hz/s
+track = f0 + fdot * times
+bins = np.rint((track - freqs[0]) * TFFT).astype(int)
+power[bins, np.arange(len(times))] += 10
+
+# Select local maxima above the equalized-power threshold.
+pt, pf, _, _ = pm.make_peakmap_from_spectrogram(
+    times, freqs, power, threshold=2.5
+)
+
+# Search over trial frequency derivatives.
+rates = np.linspace(-0.015625, 0, 129)        # Hz/s
+counts = hm.hfdf_hough(pt, pf, TFFT, rates, t0=0.0)
+
+# Find the parameters with the largest number of votes.
+f_grid = pf.min() + np.arange(counts.shape[1]) / TFFT
+row, col = np.unravel_index(counts.argmax(), counts.shape)
+
+print(f"Recovered frequency: {f_grid[col]:.2f} Hz")
+print(f"Recovered spin-down: {rates[row]:.6f} Hz/s")
+print(f"Votes: {counts[row, col]:.0f}")
+```
+
+The largest number of votes should be close to the input frequency of 115 Hz and spin-down of $-0.0078125$ Hz/s. Finite grid spacing and noise limit the recovery precision. This is a demonstration of peak voting, not a physical strain-injection or sensitivity study. For realistic injections, use the signal providers, response and SFT processing tools in the GFH and FH tutorials.
+
+## What is implemented?
+
+PyHough is organized into small modules that can be used individually or together in a search.
+
+| Module | Main features |
+| --- | --- |
+| [`FFTing`](src/pyhough/FFTing.py) | Fourier-domain data processing: recover strain from Fourier transforms, shorten FFTs, apply windows, estimate noise using running-median or autoregressive methods, estimate long-reference PSDs for short FFTs, generate Gaussian noise and heterodyne data (remove a known phase evolution). |
+| [`pm`](src/pyhough/pm.py) | Make time-frequency peakmaps, select local maxima, correct frequencies for detector motion, and estimate the empirical probability of selecting noise peaks. |
+| [`hm`](src/pyhough/hm.py) | Standard Frequency-Hough maps, spin-down grids and plotting. |
+| [`gfh`](src/pyhough/gfh.py) | Generalized Frequency-Hough maps, uniform/nonuniform grids, expected noise counts and standard deviations using per-SFT peak probabilities, and physical-parameter plotting. |
+| [`signal_simulations`](src/pyhough/signal_simulations.py), [`provider_injections`](src/pyhough/provider_injections.py) | Simulate monochromatic signals, linear frequency drifts, Doppler-modulated CWs, power-law frequency tracks and compact-binary inspirals with post-Newtonian frequency evolution. |
+| [`inject`](src/pyhough/inject.py) | Source and detector geometry, antenna response, phase integration and adding simulated signals to Fourier-domain strain data. |
+| [`cand_sel`](src/pyhough/cand_sel.py) | Compute critical ratios, select candidates from Hough maps using several ranking strategies, and compare recovered parameters with injections. |
+| [`physics`](src/pyhough/physics.py), [`time_conversions`](src/pyhough/time_conversions.py), [`obs_runs`](src/pyhough/obs_runs.py) | Inspiral physics, parameter and time conversions, and observing-run information. |
+
+A common ranking statistic is the **critical ratio** (CR):
+
+$$
+\mathrm{CR}=\frac{N-\mu}{\sigma},
+$$
+
+where $N$ is the measured number of votes, and $\mu$ and $\sigma$ describe the expected background. A large CR is a reason to investigate a candidate; it is not by itself evidence of a detection or a calibrated search-wide false-alarm probability.
+
+### Simulate and recover signals
+
+The package includes injection and recovery drivers for standard CWs and transient CWs. They provide examples of how to combine data processing, signal simulation, peakmap generation, the Hough transform and candidate selection. View their command-line options with:
+
+```bash
+python -m pyhough.run_cw_injection --help
+python -m pyhough.run_tcw_injection --help
+```
+
+The drivers can work with SFDB data and science-segment files. Specify the paths appropriate to your own data; the default paths are examples. Newtonian power-law tracks can be recovered with GFH, and higher-order post-Newtonian inspirals can be injected to test how well an approximate search template recovers them.
+
+### Working with real detector data
+
+- [GWOSC](https://gwosc.org/) provides public gravitational-wave strain data and tutorials.
+- [`gwosc-cw`](https://github.com/andrew-l-miller/gwosc) handles the creation and reading of Fourier-data files (SFDBs) and science-segment information. Import it as `gwosc_cw`; it is not the official `gwosc` Python API.
+- [`BinaryGFH`](https://github.com/andrew-l-miller/BinaryGFH) is the companion production workflow for long-duration compact-binary searches. It builds on PyHough for coarse searches, coincidence between detectors, follow-up, injections and population-level sensitivity calculations.
+
+PyHough is the reusable signal-processing and Hough-analysis layer; the companion packages handle much of the large-scale data management and search orchestration.
+
+## Development and scientific validation
+
+To work on the source code, rather than just install the published release:
+
+```bash
+git clone https://github.com/andrew-l-miller/pyhough.git
+cd pyhough
+python -m pip install -e .
+python -m pip install pytest
+python -m pytest -q
+```
+
+For development against local checkouts of both PyHough and its data package:
 
 ```bash
 python -m pip install -e /path/to/gwosc -e /path/to/pyhough
 ```
 
-The updated PyHough requires GWOSC-CW 0.0.2 or later. Publish the GWOSC-CW
-release before publishing a PyHough release using the new imports.
+PyHough requires GWOSC-CW 0.0.2 or later. For scientific production runs, record the exact tested versions of PyHough, GWOSC-CW and any workflow package, together with the PSD method, FFT duration, thresholds and search configuration.
 
----
-## Contributions
+The tests cover Fourier transforms and PSD estimation, peak selection, FH/GFH voting, known numerical results, signal injection and recovery, candidate statistics, and independent statistical calibration of number counts and critical ratios in simulated noise. Some integration tests may require optional dependencies or data fixtures. Simulated-noise tests are valuable for finding implementation errors, but they do not replace validation on real detector data or an observing-run-specific sensitivity and false-alarm analysis.
 
-Contributions are welcome, especially in the following areas:
+Contributions are welcome, especially new tutorials, improved documentation, new signal models, performance optimizations with numerical validation, and tests covering additional search configurations. Please open an issue or submit a pull request.
 
-- Signal injection and recovery tools for PBH binaries and newborn neutron stars
+## References and citation
 
-- Unit tests and test coverage
+If you use PyHough in your research, please cite the [version-independent Zenodo software record](https://doi.org/10.5281/zenodo.15512454) and the relevant method papers:
 
-- Improving documentation and usage examples
+### Frequency-Hough: all-sky searches for continuous waves from rotating neutron stars
 
-- Feel free to open issues or submit pull requests!
-
-
-If you use this code, please cite the public, version-independent Zenodo entry: 
-
-[![DOI](https://zenodo.org/badge/753611572.svg)](https://doi.org/10.5281/zenodo.15512454)
-
-and also cite the papers that are the basis behind the codes:
-
-The frequency-Hough has been developed by the Rome Virgo group for all-sky searches for continuous waves from non-axisymmetric, rotating neutron stars and can be cited as:
-```
+```bibtex
 @article{Astone:2014esa,
     author = "Astone, Pia and Colla, Alberto and D'Antonio, Sabrina and Frasca, Sergio and Palomba, Cristiano",
     title = "{Method for all-sky searches of continuous gravitational wave signals using the frequency-Hough transform}",
@@ -82,9 +201,9 @@ The frequency-Hough has been developed by the Rome Virgo group for all-sky searc
 }
 ```
 
-The Generalized Frequency-Hough transform has been developed by the Rome Virgo group for transient continuous-wave searches for newborn neutron stars and can be cited as:
+### Generalized Frequency-Hough: long-duration signals from isolated neutron stars
 
-```
+```bibtex
 @article{Miller:2018rbg,
     author = "Miller, Andrew and others",
     title = "{Method to search for long duration gravitational wave transients from isolated neutron stars using the generalized frequency-Hough transform}",
@@ -100,9 +219,9 @@ The Generalized Frequency-Hough transform has been developed by the Rome Virgo g
 }
 ```
 
-It has been further generalized to search for gravitational waves from inspiraling planetary-mass primordial black hole binaries:
+### Generalized Frequency-Hough: low-mass primordial black hole and ultracompact binaries
 
-```
+```bibtex
 @article{Miller:2020kmv,
     author = "Miller, Andrew L. and Clesse, S\'ebastien and De Lillo, Federico and Bruno, Giacomo and Depasse, Antoine and Tanasijczuk, Andres",
     title = "{Probing planetary-mass primordial black holes with continuous gravitational waves}",
