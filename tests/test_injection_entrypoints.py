@@ -37,7 +37,7 @@ def test_transient_runner_statistics_call_matches_signature():
 
     path = Path(pyhough.__file__).parent / "run_tcw_injection.py"
     tree = ast.parse(path.read_text())
-    name = "vary_p0_hfdf_compute_mu_sigma_nonuni_grids"
+    name = "FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids"
     calls = [
         node
         for node in ast.walk(tree)

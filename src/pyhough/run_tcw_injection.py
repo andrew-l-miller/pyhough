@@ -502,8 +502,8 @@ def run_tcw_injection(args, inj_provider=None,sour_to_het=None):
 
         ### Estimate empirically the number of peaks on average to fall into each bin in Hough map, and standard deviation
 
-        MU, ST = gfh.vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
-            info['gridx'], gridk, hm_job['n'], new_tfft,
+        MU, ST = gfh.FAST_vary_p0_hfdf_compute_mu_sigma_nonuni_grids(
+            info['gridx'], gridk, hm_job['n'] - 1, new_tfft,
             {'tim': times_mjd, 'freq_band': (minf, maxf), 'freqs': sample_freqs},
             hm_job['epoch'], p0emp
         )

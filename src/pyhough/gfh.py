@@ -363,10 +363,32 @@ def _log_histogram_edges(gridx):
     return np.nextafter(np.nextafter(gridx, -np.inf), -np.inf)
 
 
+@nb.njit
+def count_peaks(xx, tt_norm, slopes, edges, weights):
+    """Compiled `discretize_and_accumulate` for all slopes, shape (slopes, bins)."""
+    num_bins = len(edges) - 1
+    counts = np.zeros((len(slopes), num_bins))
+    if num_bins == 0:  # band narrower than one frequency bin
+        return counts
+    for i in range(len(xx)):
+        for ik in range(len(slopes)):
+            x0 = xx[i] - tt_norm[i] * slopes[ik]
+            if ik == 0:
+                b = np.searchsorted(edges, x0, side="right") - 1
+                b = min(max(b, 0), num_bins - 1)
+            # x0 moves little from one slope to the next, so walk from the last bin
+            while b > 0 and x0 < edges[b]:
+                b -= 1
+            while b < num_bins - 1 and x0 >= edges[b + 1]:
+                b += 1
+            if edges[b] <= x0 < edges[b + 1]:
+                counts[ik, b] += weights[i]
+    return counts
+
+
 def original_version_nonuni_fast(xpeaks, tpeaks, gridk, gridx, weights, braking_index):
     """
-    Fully vectorized fast non-uniform x-grid binning using list comprehension
-    Inspired by LongT_GENERALIZED_fasthough vectorization
+    Fast non-uniform x-grid binning, compiled with Numba
     
     Parameters:
     -----------
@@ -390,27 +412,15 @@ def original_version_nonuni_fast(xpeaks, tpeaks, gridk, gridx, weights, braking_
     """
     
     pow_val = 1 if braking_index == 1 else braking_index - 1
-    num_bins = len(gridx) - 1
     
     # Create bin edges from the grid points
     edges = _log_histogram_edges(gridx) if braking_index == 1 else gridx
-    bin_edges = np.concatenate([edges, [np.inf]])
     
     # Match the multiplication order used for the expected counts.
     slopes = pow_val * gridk
     tt_norm = tpeaks
     
-    # THE KEY VECTORIZATION: Use list comprehension to process all k values at once
-    # This is the same trick as LongT_GENERALIZED_fasthough
-    hfdf_list = [
-        discretize_and_accumulate(xpeaks, tt_norm, slope, bin_edges, num_bins, weights)
-        for slope in slopes
-    ]
-    
-    # Convert list to matrix (stack as columns, then transpose)
-    binh_df0_orig = np.column_stack(hfdf_list).T
-    
-    return binh_df0_orig
+    return count_peaks(xpeaks, tt_norm, slopes, edges, weights)
 
 
 def discretize_and_accumulate(xx, tt_norm, slope, bin_edges, num_bins, weights):
