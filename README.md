@@ -113,6 +113,10 @@ print(f"Recovered spin-down: {rates[row]:.6f} Hz/s")
 print(f"Votes: {counts[row, col]:.0f}")
 ```
 
+The fast FH uses a Numba-compiled counting loop for float64 peakmaps;
+`hm.hfdf_hough_numpy` and the original `hm.hfdf_hough` remain available
+as reference implementations.
+
 The largest number of votes should be close to the input frequency of 115 Hz and spin-down of $-0.0078125$ Hz/s. Finite grid spacing and noise limit the recovery precision. This is a demonstration of peak voting, not a physical strain-injection or sensitivity study. For realistic injections, use the signal providers, response and SFT processing tools in the GFH and FH tutorials.
 
 ## What is implemented?

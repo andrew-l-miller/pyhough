@@ -1,4 +1,5 @@
 import numpy as np
+from numba import njit
 from pyhough import pm
 import matplotlib.pyplot as plt
 
@@ -70,8 +71,8 @@ def hfdf_hough(times,peak_freqs,Tsft,sdgrid,t0):
         ii0 = ii[t]+1
     return binh_df0
 
-def hfdf_hough_fast(times, peak_freqs, Tsft, sdgrid, t0):
-    """Vectorized FrequencyHough using GFH-v2-style projection and accumulation.
+def hfdf_hough_numpy(times, peak_freqs, Tsft, sdgrid, t0):
+    """NumPy reference FrequencyHough using vectorized projection and accumulation.
 
     Input: flat peak timestamps (seconds), Doppler-corrected frequencies
     (Hz), FFT duration (s), signed frequency derivatives (Hz/s), and
@@ -108,6 +109,50 @@ def hfdf_hough_fast(times, peak_freqs, Tsft, sdgrid, t0):
         hmap[j] = np.bincount(bins[valid], minlength=nf)
 
     return hmap
+
+
+
+@njit(cache=True)
+def _count_fh(freq_bins, group_times, offsets, slopes, nf):
+    """Compiled projection and accumulation, one vote per FFT per bin."""
+    counts = np.zeros((len(slopes), nf))
+    last_seen = np.empty(nf, dtype=np.int64)
+    for j in range(len(slopes)):
+        last_seen.fill(-1)
+        for i in range(len(group_times)):
+            shift = slopes[j] * group_times[i]
+            for p in range(offsets[i], offsets[i + 1]):
+                # Round to nearest even, matching NumPy's round convention.
+                projected_bin = np.rint(freq_bins[p] - shift)
+                if 0 <= projected_bin < nf:
+                    b = int(projected_bin)
+                    if last_seen[b] != i:
+                        counts[j, b] += 1
+                        last_seen[b] = i
+    return counts
+
+
+def hfdf_hough_fast(times, peak_freqs, Tsft, sdgrid, t0):
+    """FrequencyHough using a compiled counting loop for float64 peakmaps.
+
+    Input and output follow hfdf_hough_numpy and the original hfdf_hough.
+    Other input dtypes use the NumPy implementation to preserve its
+    floating-point promotion and rounding semantics.
+    """
+    times, peak_freqs, sdgrid = map(np.asarray, (times, peak_freqs, sdgrid))
+    if any(a.dtype != np.float64 for a in (times, peak_freqs, sdgrid)):
+        return hfdf_hough_numpy(times, peak_freqs, Tsft, sdgrid, t0)
+
+    df = 1 / Tsft
+    minf = np.min(peak_freqs)
+    nf = int(np.rint((np.max(peak_freqs) - minf) / df)) + 1
+
+    # Each consecutive group of peaks with the same timestamp is one FFT.
+    offsets = np.r_[0, np.flatnonzero(times[1:] != times[:-1]) + 1, len(times)]
+    group_times = (times - t0)[offsets[:-1]] / df
+    freq_bins = (peak_freqs - minf) / df
+
+    return _count_fh(freq_bins, group_times, offsets, sdgrid, nf)
 
 
 def make_sd_grid(sig_fdot,dsd):

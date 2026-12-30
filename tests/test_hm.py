@@ -61,9 +61,9 @@ def test_fh_fast_matches_legacy_pixel_for_pixel():
             peaks += rng.uniform(-0.49, 0.49, len(peaks)) / TFFT
             slopes = np.r_[0., rng.uniform(-0.05, 0.05, 17) / TFFT]
             args = (times, peaks, TFFT, slopes, epochs[10])
-            np.testing.assert_array_equal(
-                hm.hfdf_hough_fast(*args), hm.hfdf_hough(*args)
-            )
+            expected = hm.hfdf_hough(*args)
+            np.testing.assert_array_equal(hm.hfdf_hough_numpy(*args), expected)
+            np.testing.assert_array_equal(hm.hfdf_hough_fast(*args), expected)
 
 
 def test_fh_fast_matches_legacy_on_ties_and_duplicate_votes():
@@ -72,10 +72,28 @@ def test_fh_fast_matches_legacy_on_ties_and_duplicate_votes():
     args = (np.array([0., 1.]), np.array([100., 101.]), 1.,
             np.array([0.5]), 0.)
     np.testing.assert_array_equal(hm.hfdf_hough_fast(*args), [[2., 0.]])
+    np.testing.assert_array_equal(hm.hfdf_hough_numpy(*args), hm.hfdf_hough(*args))
     np.testing.assert_array_equal(hm.hfdf_hough_fast(*args), hm.hfdf_hough(*args))
 
     # Unsorted and repeated peaks, clipped votes and consecutive time groups.
     args = (np.array([1., 1., 2., 2., 1., 1.]),
             np.array([100.2, 100., 100.2, 102., 101., 100.]), 1.,
             np.array([-10., 0., 0.5, 10.]), 0.)
+    np.testing.assert_array_equal(hm.hfdf_hough_numpy(*args), hm.hfdf_hough(*args))
     np.testing.assert_array_equal(hm.hfdf_hough_fast(*args), hm.hfdf_hough(*args))
+
+@pytest.mark.parametrize("dtype", [np.float32, np.int64])
+def test_fh_fast_preserves_other_dtypes(dtype, monkeypatch):
+    # The compiled path is restricted to float64; preserve NumPy's
+    # dtype-specific rounding and scalar promotion for other inputs.
+    times = np.repeat(np.arange(8, dtype=dtype), 3)
+    peaks = np.tile(np.array([100., 101., 102.]), 8).astype(dtype)
+    slopes = np.array([-.5, 0., .5])
+    args = (times, peaks, 3., slopes, 0.)
+
+    def should_not_compile(*args):
+        pytest.fail("Non-float64 input must use the NumPy reference")
+
+    monkeypatch.setattr(hm, "_count_fh", should_not_compile)
+    np.testing.assert_array_equal(hm.hfdf_hough_fast(*args),
+                                  hm.hfdf_hough_numpy(*args))
