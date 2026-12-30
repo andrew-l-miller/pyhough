@@ -148,3 +148,4 @@ build/
 *.SFDB09
 *.ffl
 *.cache
+/tutorials/gw170817_data/

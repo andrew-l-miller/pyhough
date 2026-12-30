@@ -2,7 +2,7 @@ import numpy as np
 
 def constants():
     # fundamental constants
-    c = 299792458  # speed of light
+    c = 299792458.0  # speed of light
     h = 6.626e-34  # Planck's constant
     hbar = h / (2 * np.pi)
     ev = 1.602e-19  # electron volt
