@@ -29,7 +29,7 @@ If you are new to gravitational-wave data analysis, start with the short example
 
 See also the [API documentation](docs/api.rst), [all tutorials](tutorials/) and the [Gravitational Wave Open Data Workshop continuous-wave tutorial](https://github.com/gw-odw/odw/blob/main/Extension_topics/Tuto_A.3_Continuous_Wave_Searches.ipynb), which uses PyHough.
 
-The FH, GFH and direct dark matter tutorials use the current PyHough API and require no PyFstat installation or external gravitational-wave data. Each demonstrates signal simulation, peakmap construction, candidate selection and parameter recovery. The GFH tutorial also demonstrates FFT shortening, PSD estimation and the accelerated Numba implementation.
+The FH, GFH and direct dark matter tutorials use the current PyHough API and require no external gravitational-wave data. Each demonstrates signal simulation, peakmap construction, candidate selection and parameter recovery. The GFH tutorial also demonstrates FFT shortening, PSD estimation and the accelerated Numba implementation.
 
 To run the notebooks locally, install Jupyter with `python -m pip install notebook`.
 
