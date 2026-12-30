@@ -135,3 +135,16 @@ build/
 
 
 /conda-recipe/staged-recipes/
+
+
+# Tutorial-generated gravitational-wave data
+/tutorials/hardware_sfts/
+/tutorials/segments/
+/tutorials/data/
+
+# Gravitational-wave data products
+*.gwf
+*.sft
+*.SFDB09
+*.ffl
+*.cache
