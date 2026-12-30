@@ -70,3 +70,9 @@ def test_numba_expected_counts_match_numpy():
     print(f"\nexpected counts: numpy {numpy_time:.2f} s, numba {numba_time:.2f} s, {numpy_time / numba_time:.1f}x faster")
     assert numpy_out[0].sum() > 0
     np.testing.assert_allclose(numba_out, numpy_out, atol=1e-9)
+
+
+def test_band_narrower_than_one_bin_is_empty():
+    one = np.ones(1)
+    # py_func checks array bounds, the compiled version does not
+    assert gfh.count_peaks.py_func(one, one, np.zeros(2), one, one).shape == (2, 0)

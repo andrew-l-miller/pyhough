@@ -368,10 +368,14 @@ def count_peaks(xx, tt_norm, slopes, edges, weights):
     """Compiled `discretize_and_accumulate` for all slopes, shape (slopes, bins)."""
     num_bins = len(edges) - 1
     counts = np.zeros((len(slopes), num_bins))
-    b = 0
+    if num_bins == 0:  # band narrower than one frequency bin
+        return counts
     for i in range(len(xx)):
         for ik in range(len(slopes)):
             x0 = xx[i] - tt_norm[i] * slopes[ik]
+            if ik == 0:
+                b = np.searchsorted(edges, x0, side="right") - 1
+                b = min(max(b, 0), num_bins - 1)
             # x0 moves little from one slope to the next, so walk from the last bin
             while b > 0 and x0 < edges[b]:
                 b -= 1
