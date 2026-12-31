@@ -267,7 +267,7 @@ import numpy as np
 import numba as nb
 
 
-def LongT_GENERALIZED_fasthough_nonuni(peakss, hm_job):
+def LongT_GENERALIZED_fasthough_nonuni(peakss, hm_job, weights=None):
     """
     Creates a x/k Hough map with non-uniform x-grid binning
     
@@ -281,7 +281,7 @@ def LongT_GENERALIZED_fasthough_nonuni(peakss, hm_job):
         (fr corrected for the Doppler effect)
         Row 0: time (MJD)
         Row 1: frequency (Hz)
-        Row 2: amplitude (not used)
+        Row 2: amplitude or normalized power (ignored unless passed as weights)
     
     hm_job : dict
         Hough map structure containing:
@@ -296,10 +296,18 @@ def LongT_GENERALIZED_fasthough_nonuni(peakss, hm_job):
             'gridk' : grid on constant k parameter
             'epoch' : reference time (MJD)
     
+    weights : array_like or None, optional
+        One finite real weight per input point, shape (N,). None (default)
+        gives the original number-count map. Pass peakss[2] to accumulate
+        powers instead, either for selected peaks or a flattened spectrogram.
+        Use normalized (PSD-equalized) powers for comparisons across SFTs.
+        Count-based mean, variance and critical ratio are not valid for
+        power sums without a corresponding noise model.
+
     Returns:
     --------
     hfdf : ndarray
-        Hough map (transposed histogram)
+        Hough map of summed weights (number counts by default)
     hm_job : dict
         Updated hough map structure with additional fields:
             'gridx' : x-grid values
@@ -320,7 +328,14 @@ def LongT_GENERALIZED_fasthough_nonuni(peakss, hm_job):
     pow_val = braking_index - 1
     
     n2 = peakss.shape[1]
-    weights = np.ones(n2)
+    if weights is None:
+        weights = np.ones(n2)
+    else:
+        weights = np.asarray(weights, dtype=float)
+        if weights.shape != (n2,):
+            raise ValueError("weights must have shape (number of input points,)")
+        if not np.all(np.isfinite(weights)):
+            raise ValueError("weights must be finite")
     
     epoch = hm_job['epoch']
     tpeaks = Day_inSeconds * (peakss[0, :] - epoch)
@@ -421,6 +436,166 @@ def original_version_nonuni_fast(xpeaks, tpeaks, gridk, gridx, weights, braking_
     tt_norm = tpeaks
     
     return count_peaks(xpeaks, tt_norm, slopes, edges, weights)
+
+
+def full_power_gfh(alltimes, freqs, normalized_power, hm_job):
+    """Accumulate every valid spectrogram pixel on the nonuniform GFH grid.
+
+    Parameters
+    ----------
+    alltimes : array_like, shape (Nt,)
+        SFT timestamps in MJD, using the same epoch as hm_job.
+    freqs : array_like, shape (Nf,)
+        Positive, strictly increasing frequencies in Hz, common to all SFTs.
+        No Doppler correction is performed by this function.
+    normalized_power : array_like, shape (Nf, Nt)
+        PSD-normalized powers with noise mean one. NaN marks missing/masked
+        pixels; zero is a valid power. Mask missing SFTs explicitly with NaN
+        or omit their columns. No peak threshold or local maximum is applied.
+    hm_job : dict
+        Standard nonuniform GFH search settings.
+
+    Returns
+    -------
+    power_map, count_map, cr_map, hm_job
+        Sum of powers P, number of contributing pixels N, and (P-N)/sqrt(N).
+        Each map has shape (len(gridk), len(gridx)), with NaN CR for N=0.
+        The same hm_job is updated in place with the usual nonuniform grid
+        information and statistic='power_sum'.
+
+    Notes
+    -----
+    Under independent exponential noise of mean one, 2*P is chi-squared
+    distributed with 2*N degrees of freedom. CR is standardized in that
+    ideal noise model; overlapping SFTs, estimated PSDs and instrumental
+    correlations can require a different variance/false-alarm calibration.
+    Multiple pixels from one SFT can contribute to a cell. The binning
+    convention is identical to LongT_GENERALIZED_fasthough_nonuni.
+    """
+    times = np.asarray(alltimes, dtype=float)
+    freqs = np.asarray(freqs, dtype=float)
+    if times.ndim != 1 or not np.all(np.isfinite(times)):
+        raise ValueError("alltimes must be a finite one-dimensional array in MJD")
+    if (freqs.ndim != 1 or not np.all(np.isfinite(freqs))
+            or np.any(freqs <= 0) or np.any(np.diff(freqs) <= 0)):
+        raise ValueError("freqs must be positive, finite and strictly increasing")
+    if np.iscomplexobj(normalized_power):
+        raise ValueError("normalized_power must be real")
+    power = np.asarray(normalized_power, dtype=float)
+    if power.shape != (freqs.size, times.size):
+        raise ValueError("normalized_power must have shape (len(freqs), len(alltimes))")
+    if np.any(np.isinf(power)) or np.any(power < 0):
+        raise ValueError("normalized_power must be nonnegative and finite or NaN")
+
+    n = float(hm_job['n'])
+    gridk = np.asarray(hm_job['gridk'], dtype=float)
+    minf, maxf, df = (float(hm_job[key]) for key in ('minf', 'maxf', 'df'))
+    epoch = float(hm_job['epoch'])
+    if (not np.all(np.isfinite([n, minf, maxf, df, epoch]))
+            or n < 1 or minf <= 0 or maxf < minf or df <= 0):
+        raise ValueError("require finite n >= 1, 0 < minf <= maxf, df > 0 and epoch")
+    if gridk.ndim != 1 or not np.all(np.isfinite(gridk)):
+        raise ValueError("gridk must be a finite one-dimensional array")
+
+    # Use exactly the same grid and slope convention as the peak-count GFH.
+    nf = int(np.floor((maxf - minf) / df + 1.0 + 1e-12))
+    freq_grid = minf + df * np.arange(nf, dtype=float)
+    if n == 1:
+        gridx = np.log(freq_grid)
+        edges = _log_histogram_edges(gridx)
+        xfreqs = np.log(freqs)
+        power = np.ascontiguousarray(power.T)
+        factor = 1.0
+    else:
+        gridx = np.flip(freq_grid ** (-(n - 1)))
+        edges = gridx
+        xfreqs = np.ascontiguousarray(freqs ** (-(n - 1)))[::-1]
+        power = np.ascontiguousarray(power.T[:, ::-1])
+        factor = n - 1
+    signed_k = gridk if n in (3, 5, 7) else -gridk
+    tsec = (times - epoch) * 86400.0
+
+    power_map, count_map = _accumulate_full_power(
+        xfreqs, tsec, factor * signed_k, edges, power
+    )
+    cr_map = np.divide(
+        power_map - count_map, np.sqrt(count_map),
+        out=np.full_like(power_map, np.nan), where=count_map > 0,
+    )
+
+    hm_job['gridx'] = gridx[:-1]
+    hm_job['dx'] = np.diff(gridx)
+    hm_job['which_hough'] = 'gfh_nonuni'
+    hm_job['statistic'] = 'power_sum'
+    return power_map, count_map, cr_map, hm_job
+
+
+def full_power_significance(power_map, count_map):
+    """Return per-cell upper-tail p-value and Gaussian-equivalent significance.
+
+    For independent unit-mean exponential powers, P=sum(power) follows
+    Gamma(N, scale=1), where N is the number of contributing pixels.
+    p = Pr(P_noise >= P) and Z = Phi^{-1}(1-p). Unlike the standardized
+    critical ratio, Z is exactly standard normal under that continuous
+    ideal-noise model, even for a single pixel.
+
+    Inputs have the same shape, with finite nonnegative powers and integer
+    nonnegative pixel counts. N=0 returns NaN for both outputs. For extreme
+    tails beyond floating-point range, Z can be infinite. The probabilities
+    are per template, not corrected for map-wide trials or correlations.
+    """
+    from scipy.special import gammainc, gammaincc, ndtri
+
+    P = np.asarray(power_map, dtype=float)
+    N = np.asarray(count_map, dtype=float)
+    if P.shape != N.shape:
+        raise ValueError("power_map and count_map must have the same shape")
+    if np.any(~np.isfinite(N)) or np.any(N < 0) or np.any(N != np.floor(N)):
+        raise ValueError("count_map must contain finite nonnegative integers")
+    valid = N > 0
+    if np.any(~np.isfinite(P[valid])) or np.any(P[valid] < 0):
+        raise ValueError("power_map must be finite and nonnegative where N > 0")
+
+    p = np.full(P.shape, np.nan)
+    z = np.full(P.shape, np.nan)
+    p[valid] = gammaincc(N[valid], P[valid])
+    # Calculate the appropriate tail directly rather than subtracting
+    # probabilities close to one (avoids cancellation in either tail).
+    lower = gammainc(N[valid], P[valid])
+    z[valid] = np.where(p[valid] <= 0.5, -ndtri(p[valid]), ndtri(lower))
+    return p, z
+
+
+@nb.njit
+def _accumulate_full_power(xfreqs, tsec, slopes, edges, power):
+    """Dense spectrogram accumulation with a monotone bin walk per SFT.
+
+    xfreqs is increasing and power has shape (Nt, Nf) in the same order.
+    Unlike the sparse accumulator, there is no flattened time-frequency
+    point list and no second pass for occupancy.
+    """
+    nbins = len(edges) - 1
+    sums = np.zeros((len(slopes), nbins))
+    counts = np.zeros((len(slopes), nbins), dtype=np.int64)
+    if nbins == 0:
+        return sums, counts
+    for ik in range(len(slopes)):
+        for it in range(len(tsec)):
+            shift = tsec[it] * slopes[ik]
+            b = 0
+            for jf in range(len(xfreqs)):
+                x0 = xfreqs[jf] - shift
+                if x0 < edges[0]:
+                    continue
+                if x0 >= edges[-1]:
+                    break
+                while x0 >= edges[b + 1]:
+                    b += 1
+                value = power[it, jf]
+                if not np.isnan(value):
+                    sums[ik, b] += value
+                    counts[ik, b] += 1
+    return sums, counts
 
 
 def discretize_and_accumulate(xx, tt_norm, slope, bin_edges, num_bins, weights):

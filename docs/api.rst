@@ -32,6 +32,36 @@ Use :func:`~pyhough.gfh.make_hm_job_struct` to configure the search. For
 contain times in days and frequencies in Hz. The function returns the count
 map and updated search settings.
 
+For an optional full-power search, pass the entire PSD-normalized
+spectrogram to :func:`~pyhough.gfh.full_power_gfh`. No peak threshold or local
+maximum selection is performed. The output contains the power sum, the number
+of contributing spectrogram pixels, and the ideal-noise critical ratio.
+
+.. code-block:: python
+
+    from pyhough import gfh
+
+    P, N, CR, info = gfh.full_power_gfh(
+        alltimes, freqs, normalized_power, hm_job.copy()
+    )
+    gfh.plot_hm(CR, info, lab="Power critical ratio")
+
+    # Optional: exact per-template significance under independent noise
+    p_value, Z = gfh.full_power_significance(P, N)
+
+The spectrogram must have shape (number of frequencies, number of SFTs);
+times are in MJD and frequencies are in Hz. NaN pixels are excluded; zeros
+are valid powers, so omit missing SFTs or mark them with NaN.
+For independent exponential powers of mean one, 2P follows a chi-squared
+distribution with 2N degrees of freedom, and CR = (P - N) / sqrt(N).
+The standardized CR approaches a Gaussian at large N; it is not exactly
+Gaussian for finite N. The optional significance conversion uses the exact
+Gamma survival function and inverse standard-normal CDF, so Z is standard
+normal under the independent continuous noise model at any N > 0.
+These are per-template probabilities, not map-wide false-alarm probabilities.
+Overlapping SFTs and estimated PSDs may require empirical calibration.
+Do not use the peak-count critical-ratio routines for a power-sum map.
+
 .. automodule:: pyhough.gfh
 
 Candidate selection
