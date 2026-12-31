@@ -34,7 +34,9 @@ The simulated FH, GFH and direct dark matter tutorials use the current PyHough A
 
 The GW170817 tutorial searches 2,048 s of public LIGO data in the 30–60 Hz band without using the known event parameters to rank candidates. It also demonstrates off-source PSD estimation, detector coincidences, sensitivity-weighted Hough maps and comparison with real-noise background trials. The required data (approximately 120 MB) are downloaded automatically on the first run.
 
-To run the notebooks locally, install Jupyter with `python -m pip install notebook`. The GW170817 tutorial also requires `h5py`, which can be installed with `python -m pip install h5py`.
+To run in Google Colab, open a Colab link in the table and run the installation cell before the analysis. It installs the current PyHough GitHub version and its dependencies automatically (plus `h5py` for GW170817). The synthetic tutorials do not need to download detector data.
+
+To run the notebooks locally, install Jupyter with `python -m pip install notebook`. The GW170817 tutorial also requires `h5py`, which can be installed with `python -m pip install h5py`. The installation cell is optional locally and leaves an existing environment unchanged by default.
 
 ## What kinds of signals can we search for?
 
