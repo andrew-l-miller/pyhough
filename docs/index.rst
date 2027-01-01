@@ -35,3 +35,11 @@ The Gravitational Wave Open Data Workshop uses pyhough in its
    Example <example>
    api
    Tutorials <https://github.com/andrew-l-miller/pyhough/tree/main/tutorials>
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Contents:
+
+   api
+   example
+   variable_fft_gfh
