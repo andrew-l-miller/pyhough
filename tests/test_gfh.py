@@ -118,3 +118,48 @@ assert np.isclose(gfh.get_f0_from_x0(np.log(105.0), 1), 105.0)
 assert np.isclose(gfh.get_f0_from_x0(100.0**(-8/3), 11/3), 100.0)
 """
     subprocess.run([sys.executable, "-c", code], env=env, check=True)
+
+
+@pytest.mark.parametrize("n", [1.0, 5.0, 11 / 3])
+def test_nonuniform_public_weights(n):
+    t = np.array([-4., -1., 0., 2., 5.])
+    k = 0.001 if n == 1 else 0.02 / 105.**n
+    gridk = k * np.array([0., 1., 2.])
+    f0 = 105.03
+    sign = 1 if n == 11 / 3 else -1
+    f = (f0 * np.exp(-k * t) if n == 1 else
+         (f0**(1 - n) - sign * (n - 1) * k * t)**(1 / (1 - n)))
+    powers = np.array([0., 1.25, 2.5, 4., 8.])
+    peaks = np.vstack([t / 86400, f, powers])
+    job = gfh.make_hm_job_struct(100., 110., 8., 9., n, 0.5, gridk, 0.)
+    before = peaks.copy()
+    count, _ = gfh.LongT_GENERALIZED_fasthough_nonuni(peaks, job.copy())
+    ones, _ = gfh.LongT_GENERALIZED_fasthough_nonuni(
+        peaks, job.copy(), weights=np.ones(len(t)))
+    weighted, _ = gfh.LongT_GENERALIZED_fasthough_nonuni(
+        peaks, job.copy(), weights=peaks[2])
+    zero, _ = gfh.LongT_GENERALIZED_fasthough_nonuni(
+        peaks, job.copy(), weights=np.zeros(len(t)))
+
+    np.testing.assert_array_equal(count, ones)
+    np.testing.assert_array_equal(zero, np.zeros_like(count))
+    assert count[1].max() == len(t)
+    assert weighted[1].max() == powers.sum()
+
+    # Compare every cell against independent one-point number-count maps.
+    expected = np.zeros_like(weighted)
+    for i, power in enumerate(powers):
+        single, _ = gfh.LongT_GENERALIZED_fasthough_nonuni(
+            peaks[:, i:i+1], job.copy())
+        expected += power * single
+    np.testing.assert_array_equal(weighted, expected)
+    np.testing.assert_array_equal(peaks, before)
+
+
+@pytest.mark.parametrize("weights", [[1.], [[1., 2.]], [1., np.nan], [1., np.inf]])
+def test_nonuniform_invalid_weights(weights):
+    peaks = np.array([[0., 1. / 86400], [105., 105.], [2., 3.]])
+    job = gfh.make_hm_job_struct(
+        100., 110., 4., 1., 5., 0., np.array([0., 1e-12]), 0.)
+    with pytest.raises(ValueError, match="weights must"):
+        gfh.LongT_GENERALIZED_fasthough_nonuni(peaks, job, weights=weights)
