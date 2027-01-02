@@ -168,20 +168,36 @@ def make_fdotmin_fdotmax_grid(minfdot,maxfdot,dsd):
     return np.arange(minfdot,maxfdot,dsd)
 
 
-def plot_hm(fs,sds,hmap,fmean=None):
+def plot_hm(fs, sds, hmap, fmean=None, *, ax=None, vmin=None, vmax=None,
+            colorbar=True, cmap="inferno"):
+    """Plot a frequency-spin-down Hough map and return its QuadMesh.
 
-    fig, ax = plt.subplots()#figsize=(0.8 * 16, 0.8 * 9))
-    ax.set(ylabel="Spin-down [Hz/s]", xlabel="Frequency [Hz]")#, ylim=(99.98, 100.02))
-    c = ax.pcolormesh(
+    Supply ax to draw on an existing subplot. Set the same vmin and vmax
+    for multiple maps to compare their counts on a common color scale.
+    With colorbar=False, add a shared colorbar using fig.colorbar(mesh).
+    Without these options, the function creates its usual standalone plot.
+    """
+    standalone = ax is None
+    if standalone:
+        fig, ax = plt.subplots()
+    else:
+        fig = ax.figure
+
+    ax.set(ylabel="Spin-down [Hz/s]", xlabel="Frequency [Hz]")
+    mesh = ax.pcolormesh(
         fs,
         sds,
         hmap,
-        cmap="inferno",
+        cmap=cmap,
         shading="nearest",
+        vmin=vmin,
+        vmax=vmax,
     )
-    fig.colorbar(c, label="number count")
+    if colorbar:
+        fig.colorbar(mesh, ax=ax, label="number count")
     if fmean is not None:
-        ax.set(xlim=(fmean-0.05,fmean+0.05))
-    plt.tight_layout()
-
-
+        ax.set(xlim=(fmean-0.05, fmean+0.05))
+    # Leave layout management to the caller when using existing axes.
+    if standalone:
+        fig.tight_layout()
+    return mesh

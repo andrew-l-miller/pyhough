@@ -234,3 +234,7 @@ def get_x0_from_f0(f0, n):
     if n == 1:
         return np.log(f0)
     return 1.0 / np.power(f0, n - 1.0)
+
+def cw_frequency(times, f0, fdot, t0):
+    """Linear CW source-frame frequency at GPS times, for constant spin-down."""
+    return f0 + fdot*(np.asarray(times, dtype=float) - t0)

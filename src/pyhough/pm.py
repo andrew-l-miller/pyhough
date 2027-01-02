@@ -32,13 +32,22 @@ def astro2rect(a, icrad=0):
     return r
     
     
+def apply_doppler(freqs, vec_n, velocities):
+    """First-order detector-frame frequency, inverse of remove_doppler.
+
+    vec_n is the source unit vector; velocities are in units of c, with
+    shape (3, time) as in remove_doppler. Frequencies are in Hz.
+    """
+    return np.asarray(freqs)*(1 + np.asarray(velocities).T @ vec_n)
+
+
 def remove_doppler(freqs,vec_n,velocities):
 
     freqs_dopp_corr = freqs / (1 + np.dot(vec_n, velocities))
     
     return freqs_dopp_corr
 
-def python_plot_triplets(x, y, z, marker, label='', flag_logx=0, flag_logy=0, flag_log_cb=0, colorm='inferno', size=10, show_colorbar=True):
+def python_plot_triplets(x, y, z, marker, label='', flag_logx=0, flag_logy=0, flag_log_cb=0, colorm='inferno', size=10, show_colorbar=True, ax=None, vmin=None, vmax=None):
     """
     Plot triplets (x, y, z) with colormap encoding z values.
 
@@ -51,16 +60,34 @@ def python_plot_triplets(x, y, z, marker, label='', flag_logx=0, flag_logy=0, fl
     - colorm: Colormap to use
     - size: Size of the markers
     - show_colorbar: Whether to display the colorbar (True/False)
+    - ax: Existing matplotlib axes to draw on; a new figure is created if None.
+      The layout of an existing figure is left to the caller.
+    - vmin, vmax: Color limits in the units of z (before any log scaling);
+      each defaults to the minimum or maximum of z. Pass the same limits to
+      several calls to give their panels a common color scale.
+
+    Returns:
+    - fig, ax: The figure and axes drawn on. The scatter is the last entry of
+      ax.collections, e.g. for a colorbar shared between panels.
     """
     if flag_log_cb == 1:
         z = np.log10(z)
+        vmin = None if vmin is None else np.log10(vmin)
+        vmax = None if vmax is None else np.log10(vmax)
 
     # Define colormap and normalization
     cmap = plt.get_cmap(colorm)
-    norm = plt.Normalize(vmin=np.min(z), vmax=np.max(z))
+    norm = plt.Normalize(
+        vmin=np.min(z) if vmin is None else vmin,
+        vmax=np.max(z) if vmax is None else vmax,
+    )
 
-    # Create the figure and axis
-    fig, ax = plt.subplots()
+    # Create the figure and axis unless the caller supplied one
+    new_figure = ax is None
+    if new_figure:
+        fig, ax = plt.subplots()
+    else:
+        fig = ax.figure
 
     # Scatter plot with color mapping
     sc = ax.scatter(x, y, c=z, cmap=cmap, norm=norm, marker=marker, s=size)
@@ -77,7 +104,8 @@ def python_plot_triplets(x, y, z, marker, label='', flag_logx=0, flag_logy=0, fl
         cbar.set_label(label)
     ax.set_xlabel('time (days)',size=12)
     ax.set_ylabel('frequency (Hz)',size=12)
-    plt.tight_layout()
+    if new_figure:
+        plt.tight_layout()
 
     return fig, ax
 
