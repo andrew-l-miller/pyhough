@@ -52,6 +52,7 @@ def python_plot_triplets(x, y, z, marker, label='', flag_logx=0, flag_logy=0, fl
     Plot triplets (x, y, z) with colormap encoding z values.
 
     Parameters:
+
     - x, y, z: Data arrays
     - marker: Marker style for plotting
     - label: Label for the colorbar
@@ -67,6 +68,7 @@ def python_plot_triplets(x, y, z, marker, label='', flag_logx=0, flag_logy=0, fl
       several calls to give their panels a common color scale.
 
     Returns:
+
     - fig, ax: The figure and axes drawn on. The scatter is the last entry of
       ax.collections, e.g. for a colorbar shared between panels.
     """
