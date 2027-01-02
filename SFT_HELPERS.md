@@ -1,9 +1,36 @@
 # Reading and preparing SFTs
 
-The helpers in `pyhough.sfts` are independent of GWOSC and hardware
-injections. They work with compatible LALSuite SFTs from any single detector.
+The SFT reading and array helpers in `pyhough.sfts` are independent of
+GWOSC and hardware injections. They work with compatible LALSuite SFTs
+from any single detector.
 LALSuite is needed for reading SFTs and detector states, but not for
 masking or trimming NumPy arrays.
+
+## Obtain public GWOSC SFTs
+
+```python
+from pyhough import sfts
+
+science_segments, usable, day_dirs = sfts.prepare_sfts(
+    "O3a", "L1", gps_start, n_days,
+    source="release", release_url=release_url,
+    selection="hardware_injection", sft_duration=1800,
+    start_freq=145, band=1, outdir=outdir, cache_dir=cache_dir,
+)
+```
+
+This convenience function delegates to GWOSC-CW. Use `source="release"` to
+reuse local files or fetch a compatible release, `source="frames"` to make
+SFTs from downloaded strain, or `source="local"` to require already
+completed SFTs and cached segments without network access. Frame
+production needs the LALSuite MakeSFTs executable on PATH.
+
+The default selection is all science data; the hardware injection tutorial
+explicitly selects injection-on data. Use `selection="no_hardware_injection"`
+for injection-off data. The function returns the science mask, selected
+mask and validated day directories. The summary can be suppressed with
+`verbose=False` (GWOSC-CW may still report its own progress).
+The source choice does not change the SFT settings.
 
 ## Read spectra and detector velocities
 

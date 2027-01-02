@@ -6,6 +6,68 @@ import sys
 import numpy as np
 
 
+def prepare_sfts(run, detector, gps_start, n_days, *, source, outdir,
+                 cache_dir="segments/.gwosc-cache", selection="science",
+                 sft_duration=1800, start_freq=145.0, band=1.0,
+                 release_url=None, offline_segments=False, verbose=True):
+    """Obtain validated daily GWOSC SFTs from a release, frames, or local files.
+
+    source="release" reuses local data or fetches a compatible SFT archive
+    (release_url is required). source="frames" downloads public strain and
+    makes the missing SFTs; it requires lalpulsar_MakeSFTs on PATH.
+    source="local" requires existing SFTs and cached flags, without network
+    access. offline_segments also requires cached flags in frames mode.
+
+    selection is "science" (all DATA), "hardware_injection" (injections on)
+    or "no_hardware_injection" (injections off). Use distinct output
+    directories for incompatible data selections or generation settings.
+
+    Returns (science_segments, usable_segments, day_dirs), with half-open
+    GPS intervals and validated, chronological daily SFT directories.
+    The optional summary reports usable seconds before SFT rounding and
+    counts SFT files (not necessarily individual Fourier transforms).
+    This is a convenience wrapper; GWOSC-CW performs all data preparation.
+    """
+    if source not in ("release", "frames", "local"):
+        raise ValueError("Choose release, frames, or local")
+    settings = dict(
+        run=run, detector=detector, gps_start=gps_start, n_days=n_days,
+        selection=selection, sft_duration=sft_duration,
+        start_freq=start_freq, band=band, outdir=outdir, cache_dir=cache_dir,
+    )
+    if source == "release":
+        if release_url is None:
+            raise ValueError("release_url is required for release mode")
+        from gwosc_cw.sft_release import prepare_sfts_from_release
+        science, usable, day_dirs = prepare_sfts_from_release(
+            **settings, release_url=release_url,
+        )
+    else:
+        if source == "frames":
+            import shutil
+            if shutil.which("lalpulsar_MakeSFTs") is None:
+                raise RuntimeError(
+                    "Frame production requires lalpulsar_MakeSFTs on PATH. "
+                    "Use release mode or install LALSuite in a Conda/IGWN environment."
+                )
+        from gwosc_cw.segments import resolve_analysis_segments
+        from gwosc_cw.sfts import prepare_sfts_from_downloads
+
+        offline = source == "local" or offline_segments
+        science, usable = resolve_analysis_segments(
+            run, detector, gps_start, gps_start + n_days * 86400,
+            selection=selection, cache_dir=cache_dir, offline=offline,
+        )
+        day_dirs = prepare_sfts_from_downloads(
+            **settings, usable_segments=usable, offline=offline,
+            download_missing=(source == "frames"),
+        )
+    if verbose:
+        print(f"Usable time: {sum(b-a for a, b in usable)/86400:.3f} of {n_days} days")
+        print("SFT files:", sum(len(list(d.glob("*.sft"))) for d in day_dirs))
+    return science, usable, day_dirs
+
+
 def _load_ephemerides(ephem_dir):
     import lalpulsar
 
