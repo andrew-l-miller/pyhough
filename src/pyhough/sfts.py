@@ -12,10 +12,22 @@ def _load_ephemerides(ephem_dir):
     directory = Path(ephem_dir) if ephem_dir is not None else Path(sys.prefix)/"share"/"lalpulsar"
     earth, sun = (directory/name for name in
                   ("earth00-40-DE405.dat.gz", "sun00-40-DE405.dat.gz"))
-    # Full paths resolve the usual Conda installation. Otherwise let LAL
-    # look up the standard filenames (e.g. through LAL_DATA_PATH).
+    # Conda normally stores both files in share/lalpulsar. The pip data
+    # package stores Earth and Sun separately, so resolve them independently.
     if ephem_dir is None and not (earth.is_file() and sun.is_file()):
-        earth, sun = earth.name, sun.name
+        try:
+            from solar_system_ephemerides import body_ephemeris_path
+        except ImportError:
+            # Retain LAL's native lookup (e.g. LAL_DATA_PATH).
+            earth, sun = earth.name, sun.name
+        else:
+            earth_path = Path(body_ephemeris_path("earth", "DE405"))
+            sun_path = Path(body_ephemeris_path("sun", "DE405"))
+            if (earth_path.name == earth.name and sun_path.name == sun.name
+                    and earth_path.is_file() and sun_path.is_file()):
+                earth, sun = earth_path.resolve(), sun_path.resolve()
+            else:
+                earth, sun = earth.name, sun.name
     return lalpulsar.InitBarycenter(str(earth), str(sun))
 
 

@@ -15,7 +15,7 @@ requires-python = ">=3.9"
 dependencies = [
     "numpy",
     "matplotlib",
-    "gwosc-cw>=0.0.2",
+    "gwosc-cw>=0.0.5",
     "numba",
     "scipy",
 ]
@@ -24,6 +24,9 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
 ]
+
+[project.optional-dependencies]
+sft = ["gwosc-cw[sft]>=0.0.5", "solar-system-ephemerides"]
 
 [project.urls]
 Homepage = "https://github.com/andrew-l-miller/pyhough"
