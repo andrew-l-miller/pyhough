@@ -1,10 +1,10 @@
 {
   "exitstatus": 0,
   "outcomes": {
-    "passed": 7,
+    "passed": 10,
     "failed": 0,
     "error": 0,
-    "skipped": 0,
+    "skipped": 1,
     "xfailed": 0,
     "xpassed": 0
   },
