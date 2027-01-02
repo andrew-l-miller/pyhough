@@ -20,15 +20,22 @@ If you are new to gravitational-wave data analysis, start with the short example
 
 ### Tutorials and documentation
 
+#### Continuous-wave (CW) tutorials
+
 | Tutorial | What you will learn |
 | --- | --- |
 | [Find a continuous wave in noise](docs/example.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/docs/example.ipynb)) | Start with a simulated signal, make a peakmap, build a Hough map and recover its frequency and spin-down. |
 | [Frequency-Hough tutorial](tutorials/hough_tutorial.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/tutorials/hough_tutorial.ipynb)) | Search for a signal from a rotating neutron star, correct for detector motion and understand why the assumed sky position matters. |
 | [Doppler correction tutorial](tutorials/doppler_correction_tutorial.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/tutorials/doppler_correction_tutorial.ipynb)) | See how the Earth's motion shifts a CW signal and how the assumed sky position changes the corrected peakmap. |
 | [Recover a CW hardware injection](tutorials/cw_hardware_injection_tutorial.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/tutorials/cw_hardware_injection_tutorial.ipynb)) | Recover Pulsar 6 in real Livingston O3a data using the Frequency-Hough transform and compare correct and incorrect sky positions. |
+| [Direct dark matter tutorial](tutorials/direct_dm_tutorial.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/tutorials/direct_dm_tutorial.ipynb)) | Understand how to search for nearly monochromatic signals produced by ultralight dark matter coupling to a gravitational-wave detector. |
+
+#### Long-transient tutorials
+
+| Tutorial | What you will learn |
+| --- | --- |
 | [Generalized Frequency-Hough tutorial](tutorials/gfh_tutorial.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/tutorials/gfh_tutorial.ipynb)) | Recover a primordial black hole inspiral and a transient neutron-star signal in simulated Gaussian noise, using the same main processing steps as the injection and search codes. |
 | [Find GW170817 with the Generalized Frequency Hough](tutorials/gw170817_tutorial.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/tutorials/gw170817_tutorial.ipynb)) | Search for inspiraling neutron-star binaries in real LIGO data, combine Hough maps from Hanford and Livingston using sensitivity weights, and recover the chirp mass and merger time. |
-| [Direct dark matter tutorial](tutorials/direct_dm_tutorial.ipynb) ([Colab](https://colab.research.google.com/github/andrew-l-miller/pyhough/blob/main/tutorials/direct_dm_tutorial.ipynb)) | Understand how to search for nearly monochromatic signals produced by ultralight dark matter coupling to a gravitational-wave detector. |
 
 See also the [API documentation](docs/api.rst), [all tutorials](tutorials/) and the [Gravitational Wave Open Data Workshop continuous-wave tutorial](https://github.com/gw-odw/odw/blob/main/Extension_topics/Tuto_A.3_Continuous_Wave_Searches.ipynb), which uses PyHough.
 
